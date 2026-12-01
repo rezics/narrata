@@ -29,8 +29,19 @@ test("publishes a chapter marker and restores a bilingual online branch with iso
   await expect(page.getByRole("status").getByText("Interactive edition published.")).toBeVisible();
   await action(page, "Show author graph");
   await expect(page.locator('[data-graph-ready="yes"]')).toBeVisible();
-  await expect(page.getByRole("region", { name: "Author choice graph" }).locator("canvas").first()).toBeVisible();
+  const authorGraph = page.getByRole("region", { name: "Author choice graph" });
+  await expect(authorGraph.locator("canvas").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("author-graph.png") });
+  await authorGraph.getByText("Browse graph clusters").click();
+  await expect(authorGraph.getByRole("button", { name: "The signal room" }).first()).toBeVisible();
+  await page.getByLabel("Text language").selectOption("zh-Hans");
+  await expect(page.locator('[data-graph-ready="yes"]')).toBeVisible();
+  await authorGraph.getByText("Browse graph clusters").click();
+  await authorGraph.getByRole("button", { name: "信号室" }).first().click();
+  await expect(authorGraph.getByRole("button", { name: "Back one graph level" })).toBeVisible();
+  await action(page, "Back one graph level");
+  await expect(authorGraph.getByText("Browse graph clusters")).toBeVisible();
+  await page.getByLabel("Text language").selectOption("en");
 
   await action(page, "Continue interactive reading");
   await expect(page.getByText("A lamp still burned over the quay", { exact: false })).toBeVisible();

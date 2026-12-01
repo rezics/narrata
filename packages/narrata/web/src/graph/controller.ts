@@ -7,6 +7,8 @@ export interface GraphOptions {
   readonly fetchObject: (id: string) => Promise<Uint8Array>;
   readonly resolver: ContentResolver;
   readonly context?: ResolveContext;
+  /** Resolve representative titles at work level when the number of clusters fits this budget. */
+  readonly overviewTitleLimit?: number;
   readonly maxResolveItems?: number;
   readonly maxNodes?: number;
   readonly maxEdges?: number;
@@ -112,13 +114,17 @@ export function createGraphController(options: GraphOptions) {
       const screen: GraphScreen = Object.freeze({ level, cluster, partition, nodes: Object.freeze([...nodes.values()]), edges: Object.freeze([...edges.values()]) });
       update({ phase: "loading", screen, limited: false, error: null });
       const references = new Map<string, { provider: string; key: string }>();
-      // Aggregate cluster IDs have no node titles. Partition representatives and node rows do.
-      if (level !== "work") for (const owner of new Set(screen.nodes.map(node => node.cluster))) {
+      if (level !== "work" || screen.nodes.length <= (options.overviewTitleLimit ?? 0)) for (const owner of new Set(screen.nodes.map(node => node.cluster))) {
         const clusterId = index.clusters[owner]!.id, object = labelObjects.get(clusterId);
         if (!object) continue;
         const labels = await decodeLabels(await fetch(object), object, clusterId);
         if (!active()) return false;
-        for (const title of labels.titles) if (nodes.has(title.node)) references.set(title.node, title.content);
+        if (level === "work") {
+          const representative = labels.titles[0];
+          if (representative && nodes.has(clusterId)) references.set(clusterId, representative.content);
+        } else {
+          for (const title of labels.titles) if (nodes.has(title.node)) references.set(title.node, title.content);
+        }
       }
       const items = [...references].map(([, content]) => ({ content }));
       const resolutions = await resolveContent(options.resolver, items, context, batchSize);
