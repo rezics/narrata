@@ -1,15 +1,17 @@
 import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
-import type { Authoring, Diagnostic, DraftRecord, OptionSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
+import type { Authoring, Diagnostic, DraftRecord, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
+import { hostedBookChapterIds } from "../src/hosted-book/catalogue.ts";
 import {
   chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
   type ChapterDocument,
 } from "../src/hosted-book/document.ts";
+import { branch, earnTrust, harborScenes, hostedBookProvider, ref } from "./hosted-book-scenes.ts";
+export { hostedBookProvider };
 
 export const hostedBookId = "harbor-lights";
-export const hostedBookProvider = "hosted-book";
 export const hostedBookLanguages = ["en", "zh-Hans"] as const;
 export type HostedBookLanguage = (typeof hostedBookLanguages)[number];
-export type HostedBookChapter = "quay" | "hold";
+export type HostedBookChapter = (typeof hostedBookChapterIds)[number];
 type LocalizedText = Readonly<Record<HostedBookLanguage, string>>;
 export type HostedBookDocuments = Readonly<Record<HostedBookLanguage, Readonly<Record<HostedBookChapter, ChapterDocument>>>>;
 export type HostedBookTocEntry =
@@ -22,16 +24,20 @@ export const hostedBookLabels: Readonly<Record<HostedBookLanguage, Readonly<Reco
     "chapter.quay": "The quay", "chapter.hold": "The cargo hold",
     "option.visit": "Visit the cargo hold", "option.stay": "Stay on the quay",
     "option.help": "Help sort the cargo", "option.return": "Return to the quay",
+    "option.pack": "Tie down the last crate", "option.leave-hold": "Leave the cargo as it is",
     "option.vouch": "Ask the keeper to vouch for you", "option.leave": "Take the public ferry",
     "ending.dock": "A place aboard", "ending.ferry": "The evening ferry",
+    ...sceneLabels("en"),
   },
   "zh-Hans": {
     title: "港灯",
     "chapter.quay": "码头", "chapter.hold": "货舱",
     "option.visit": "去货舱看看", "option.stay": "留在码头",
     "option.help": "帮忙整理货物", "option.return": "回码头",
+    "option.pack": "把最后一个木箱绑牢", "option.leave-hold": "让货物保持原样",
     "option.vouch": "请看守为你作保", "option.leave": "坐公共渡船",
     "ending.dock": "船上有了一个位置", "ending.ferry": "晚班渡船",
+    ...sceneLabels("zh-Hans"),
   },
 };
 
@@ -40,6 +46,8 @@ export const hostedBookToc: readonly HostedBookTocEntry[] = [
     kind: "section", id: "harbor", title: { en: "At the harbor", "zh-Hans": "港口" }, children: [
       { kind: "chapter", id: "quay", title: { en: "The quay", "zh-Hans": "码头" } },
       { kind: "chapter", id: "hold", title: { en: "The cargo hold", "zh-Hans": "货舱" } },
+      { kind: "section", id: "harbor-stops", title: { en: "Around the harbor", "zh-Hans": "港区各处" },
+        children: harborScenes.map(({ id, text }) => ({ kind: "chapter", id, title: text.title })) },
     ],
   },
 ];
@@ -49,28 +57,47 @@ const quayVisit = "quay-visit";
 const quayRemainder = "quay-remainder";
 const quayFinish = "quay-finish";
 const holdOpening = "hold-opening";
+const holdChoice = "hold-choice";
+const holdResumed = "hold-resumed";
 const holdReturn = "hold-return";
+const holdClosing = "hold-closing";
 
-const bodyText: Readonly<Record<HostedBookLanguage, { opening: string; remainder: string; hold: string; marker: string }>> = {
+const bodyText: Readonly<Record<HostedBookLanguage, {
+  opening: string; remainder: string; hold: string; holdResumed: string; holdClosing: string; marker: string;
+}>> = {
   en: {
     opening: "A lamp still burned over the quay. The keeper tilted his head toward the cargo hold.",
     remainder: "At the far end of the quay, the evening ferry sounded its horn.",
     hold: "The keeper was sorting crates in the cargo hold. He set aside a wet ledger and made room beside him.",
+    holdResumed: "Back in the hold, the keeper handed you the rope for the last crate.",
+    holdClosing: "The keeper shut the ledger. You climbed back out to the quay.",
     marker: "A choice is available in the interactive edition.",
   },
   "zh-Hans": {
     opening: "码头上还亮着一盏灯。看守朝货舱抬了抬下巴。",
     remainder: "码头尽头，晚班渡船鸣了一声笛。",
     hold: "看守正在货舱里整理木箱。他把湿漉漉的账本搁到一边，在身旁让出一个位置。",
+    holdResumed: "回到货舱，看守把绑最后一个木箱的绳子递给你。",
+    holdClosing: "看守合上账本。你爬出货舱，回到码头。",
     marker: "这里有一个互动选项。",
   },
 };
 
-const ref = (key: string) => ({ provider: hostedBookProvider, key });
-const branch = (key: string, target: string): OptionSource => ({ key, label: ref(`option.${key}`), outcome: { kind: "branch", target } });
+function sceneLabels(language: HostedBookLanguage) {
+  return Object.fromEntries(harborScenes.flatMap(({ id, text, enter }) => [
+    [`chapter.${id}`, text.title[language]], [`option.${enter.key}`, text.enter[language]],
+    [`option.${id}-help`, text.help[language]], [`option.${id}-leave`, text.leave[language]],
+  ]));
+}
+
+function call(graph: string, continuation: string): GraphSource["nodes"][string] {
+  return { type_id: "narrata.call", data: { target: { kind: "local", graph }, on_return: { back: continuation } } };
+}
+
 const remainderPassage = { title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayRemainder } };
 
 function bookSource() {
+  const quayStops = harborScenes.filter(scene => scene.id !== "signal");
   const manifest: ProjectManifest = {
     format_version: 2, packages: { harbor: "harbor.json" }, product: {
       id: hostedBookId, title: ref("title"), entry: { package: "harbor", graph: "journey" }, shared: { trust: false },
@@ -83,9 +110,12 @@ function bookSource() {
         entry: "quay", shared: { trust: "bool" }, outcomes: ["dock", "ferry"], nodes: {
           quay: { type_id: "narrata.passage", data: {
             title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayOpening, last: quayVisit },
-            choice_points: [{ key: "route", placement: quayVisit, options: [branch("visit", "visit"), branch("stay", "remainder")] }],
+            choice_points: [{ key: "route", placement: quayVisit, options: [
+              branch("visit", "visit"), ...quayStops.map(scene => scene.enter), branch("stay", "remainder"),
+            ] }],
           } },
-          visit: { type_id: "narrata.call", data: { target: { kind: "local", graph: "hold" }, on_return: { back: "remainder" } } },
+          visit: call("hold", "remainder"),
+          ...Object.fromEntries(quayStops.map(scene => [`call-${scene.id}`, call(scene.id, "remainder")])),
           remainder: { type_id: "narrata.passage", data: { ...remainderPassage, next: "ferry" } },
           dock: { type_id: "narrata.return", data: { outcome: "dock" } },
           ferry: { type_id: "narrata.return", data: { outcome: "ferry" } },
@@ -94,15 +124,25 @@ function bookSource() {
       hold: {
         entry: "cargo", shared: { trust: "bool" }, outcomes: ["back"], nodes: {
           cargo: { type_id: "narrata.passage", data: {
-            title: ref("chapter.hold"), body: { unit: ref("hold"), first: holdOpening },
-            choice_points: [{ key: "sorting", placement: holdReturn, options: [
-              { ...branch("help", "back"), effects: [{ target: { scope: "shared", name: "trust" }, value: { kind: "literal", value: true } }] },
-              branch("return", "back"),
+            title: ref("chapter.hold"), body: { unit: ref("hold"), first: holdOpening, last: holdChoice },
+            choice_points: [{ key: "sorting", placement: holdChoice, options: [
+              earnTrust(branch("help", "closing")),
+              branch("enter-signal", "signal"),
+              branch("return", "closing"),
             ] }],
           } },
+          signal: call("signal", "resumed"),
+          resumed: { type_id: "narrata.passage", data: {
+            title: ref("chapter.hold"), body: { unit: ref("hold"), first: holdResumed, last: holdReturn },
+            choice_points: [{ key: "packing", placement: holdReturn, options: [
+              earnTrust(branch("pack", "closing")), branch("leave-hold", "closing"),
+            ] }],
+          } },
+          closing: { type_id: "narrata.passage", data: { body: { unit: ref("hold"), first: holdClosing }, next: "back" } },
           back: { type_id: "narrata.return", data: { outcome: "back" } },
         },
       },
+      ...Object.fromEntries(harborScenes.map(scene => [scene.id, scene.graph])),
     },
   };
   return { manifest, packages: [["harbor", pkg]] as const };
@@ -126,14 +166,27 @@ function chapter(content: unknown[]): ChapterDocument {
 function initialDocuments(records: readonly DraftRecord[]): HostedBookDocuments {
   const route = choiceId(choiceRecord(records, "route"));
   const sorting = choiceId(choiceRecord(records, "sorting"));
+  const packing = choiceId(choiceRecord(records, "packing"));
   const paragraph = (id: string, prose: string) => ({ type: "paragraph", attrs: { id }, content: [{ type: "text", text: prose }] });
   function locale(language: HostedBookLanguage) {
     const copy = bodyText[language];
     const quay = insertChoiceMarker(chapter([paragraph(quayOpening, copy.opening), paragraph(quayRemainder, copy.remainder)]), {
       blockId: quayVisit, choicePointId: route, fallback: copy.marker, beforeBlockId: quayRemainder,
     });
-    const hold = insertChoiceMarker(chapter([paragraph(holdOpening, copy.hold)]), { blockId: holdReturn, choicePointId: sorting, fallback: copy.marker });
-    return { quay, hold };
+    let hold = chapter([
+      paragraph(holdOpening, copy.hold), paragraph(holdResumed, copy.holdResumed), paragraph(holdClosing, copy.holdClosing),
+    ]);
+    hold = insertChoiceMarker(hold, { blockId: holdChoice, choicePointId: sorting, fallback: copy.marker, beforeBlockId: holdResumed });
+    hold = insertChoiceMarker(hold, { blockId: holdReturn, choicePointId: packing, fallback: copy.marker, beforeBlockId: holdClosing });
+    const documents: Partial<Record<HostedBookChapter, ChapterDocument>> = { quay, hold };
+    for (const scene of harborScenes) {
+      documents[scene.id] = insertChoiceMarker(chapter([
+        paragraph(scene.opening, scene.text.opening[language]), paragraph(scene.closing, scene.text.closing[language]),
+      ]), { blockId: scene.marker, choicePointId: choiceId(choiceRecord(records, scene.point)), fallback: copy.marker, beforeBlockId: scene.closing });
+    }
+    const { pilot, tide, workshop, records: archive, signal } = documents;
+    if (!pilot || !tide || !workshop || !archive || !signal) throw new Error("A chapter has no document");
+    return { quay, hold, pilot, tide, workshop, records: archive, signal };
   }
   return { en: locale("en"), "zh-Hans": locale("zh-Hans") };
 }
@@ -173,7 +226,7 @@ function outlineFor(draft: HostedBookDraft, language: HostedBookLanguage) {
     const revision = hostedBookChapterRevision(draft.revision, language, chapterId);
     return toNativeChapter({ revision, document: draft.documents[language][chapterId] }, revision);
   }
-  return chapterContentOutline(hostedBookProvider, { quay: document("quay"), hold: document("hold") });
+  return chapterContentOutline(hostedBookProvider, Object.fromEntries(hostedBookChapterIds.map(id => [id, document(id)])));
 }
 
 function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedBookDraft, previous?: Publication) {

@@ -8,6 +8,7 @@ import { CborError, ProtocolError } from "@rezics/narrata/storage";
 import { z } from "zod";
 import { ChoiceGraphService, GraphWriteConflict } from "../../../services/choice-graph/src/index.ts";
 import { ReferenceGraphStore } from "../../../services/choice-graph/src/files.ts";
+import { hostedBookChapterIds } from "../src/hosted-book/catalogue.ts";
 import {
   createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLabels, hostedBookLanguages,
   hostedBookProvider, hostedBookToc,
@@ -32,7 +33,7 @@ interface Session {
 }
 
 const language = z.enum(hostedBookLanguages);
-const chapterId = z.enum(["quay", "hold"]);
+const chapterId = z.enum(hostedBookChapterIds);
 const artifactId = z.string().regex(/^artifact:[0-9a-f]{64}$/);
 const contentRequest = z.object({
   artifactId, language,

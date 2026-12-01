@@ -27,6 +27,69 @@ async function select(book: Book, key: string): Promise<void> {
   await book.choose(view.cursor, view.interaction.choice_point, [option.id]);
 }
 
+function anchors(episode: Awaited<ReturnType<Book["inspect"]>>) {
+  return episode.page.flatMap(item => "unit" in item.content ? [item.content.first] : []);
+}
+
+test("a save in a nested detour returns through both chapters in reading order", async () => {
+  const author = await createHostedBookAuthoring();
+  try {
+    const draft = author.insertSelector(insert);
+    const edition = await author.publish({ expectedRevision: draft.revision });
+    const reader = await openEpisode(edition);
+    const reopened = await openEpisode(edition);
+    try {
+      await select(reader, "visit");
+      await select(reader, "enter-signal");
+      const detached = await reader.inspect();
+      assert.equal(detached.view.frames.length, 3);
+      assert.deepEqual(anchors(detached), ["signal-opening"]);
+
+      await reopened.restore(await reader.exportSave());
+      assert.equal((await reopened.inspect()).view.cursor, detached.view.cursor);
+      await select(reopened, "signal-help");
+      const inHold = await reopened.inspect();
+      assert.equal(inHold.view.frames.length, 2);
+      assert.deepEqual(anchors(inHold), ["signal-closing", "hold-resumed"]);
+
+      await select(reopened, "leave-hold");
+      const onQuay = await reopened.inspect();
+      assert.equal(onQuay.view.frames.length, 1);
+      assert.deepEqual(anchors(onQuay), ["hold-closing", "quay-remainder"]);
+      assert.equal(onQuay.view.interaction.kind, "choose");
+      assert.deepEqual(onQuay.view.interaction.options.map(option => option.key), ["vouch", "leave"]);
+    } finally {
+      await reopened.close();
+      await reader.close();
+    }
+  } finally { author.close(); }
+});
+
+test("generated chapters share a shape and each returns to the same quay paragraph", async () => {
+  const author = await createHostedBookAuthoring();
+  try {
+    for (const chapter of ["pilot", "tide", "workshop", "records"] as const) {
+      const episode = author.current();
+      const reader = await openEpisode(episode);
+      try {
+        await select(reader, `enter-${chapter}`);
+        const detour = await reader.inspect();
+        assert.equal(detour.view.frames.length, 2);
+        assert.deepEqual(anchors(detour), [`${chapter}-opening`]);
+        assert.equal(detour.view.interaction.kind, "choose");
+        for (const lang of ["en", "zh-Hans"] as const) {
+          const marker = episode.documents[lang][chapter].doc.content.find(block => block.attrs.id === `${chapter}-choice`);
+          assert.ok(marker);
+          assert.equal(chapterChoicePointId(marker), detour.view.interaction.choice_point);
+        }
+        await select(reader, `${chapter}-leave`);
+        const returned = await reader.inspect();
+        assert.deepEqual(anchors(returned), [`${chapter}-closing`, "quay-remainder"]);
+      } finally { await reader.close(); }
+    }
+  } finally { author.close(); }
+});
+
 test("a recovered cargo-hold choice returns to the quay and changes the chapter-end options", async () => {
   const author = await createHostedBookAuthoring();
   const draft = author.insertSelector(insert);

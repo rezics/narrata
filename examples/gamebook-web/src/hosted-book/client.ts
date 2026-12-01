@@ -4,11 +4,12 @@ import {
 import { createNativeContentAdapter, type NativeContentResult } from "@rezics/narrata/content/native";
 import { z } from "zod";
 import type { HostedBookTocEntry } from "../../scripts/hosted-book-source.ts";
+import { hostedBookChapterIds } from "./catalogue.ts";
 import { parseChapterDocument, toNativeChapter, type ChapterBlock } from "./document.ts";
 
 export const language = z.enum(["en", "zh-Hans"]);
 export type Language = z.infer<typeof language>;
-const chapterId = z.enum(["quay", "hold"]);
+const chapterId = z.enum(hostedBookChapterIds);
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const artifactId = z.string().regex(/^artifact:[0-9a-f]{64}$/);
 const edition = z.object({
@@ -34,8 +35,8 @@ const snapshot = z.object({ revision: z.string().min(1), document });
 const draft = z.object({
   revision: z.number().int().nonnegative(),
   documents: z.object({
-    en: z.object({ quay: document, hold: document }),
-    "zh-Hans": z.object({ quay: document, hold: document }),
+    en: z.record(chapterId, document),
+    "zh-Hans": z.record(chapterId, document),
   }),
 });
 const resolvedContent = z.array(z.discriminatedUnion("status", [
