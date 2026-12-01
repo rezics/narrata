@@ -92,10 +92,10 @@ export function App() {
     if (files.length === 0) return;
     const packs = files.filter(file => file.name.endsWith(".narpack"));
     const content = files.filter(file => !file.name.endsWith(".narpack"));
-    if (packs.length !== 1 || content.length === 0) { setError("请同时选择一个构件（.narpack）和至少一个内容包（.json）。R1 作品请先用 narrata-book migrate-r1 转换。"); return; }
+    if (packs.length !== 1 || content.length === 0) { setError("Choose one program (.narpack) and at least one content pack (.json). Convert an R1 project first with narrata-book migrate-r1."); return; }
     const [pack] = packs;
-    if (!pack || pack.size > limits.pack || content.some(file => file.size > limits.content)) { setError("文件超过 16 MiB，无法载入。"); return; }
-    if (content.length > 8) { setError("一次最多载入 8 个内容包。"); return; }
+    if (!pack || pack.size > limits.pack || content.some(file => file.size > limits.content)) { setError("Choose files no larger than 16 MiB."); return; }
+    if (content.length > 8) { setError("Choose up to eight content packs."); return; }
     try {
       await execute({ kind: "open", pack: new Uint8Array(await pack.arrayBuffer()), content: await Promise.all(content.map(file => file.text())) });
     } catch (error) { setError(errorMessage(error)); }
@@ -103,7 +103,7 @@ export function App() {
 
   async function loadSave(file: File | undefined) {
     if (!file) return;
-    if (file.size > limits.save) { setError("存档超过 64 MiB，无法载入。"); return; }
+    if (file.size > limits.save) { setError("Choose a save no larger than 64 MiB."); return; }
     try { await execute({ kind: "restore", save: await file.text() }); } catch (error) { setError(errorMessage(error)); }
   }
 
@@ -114,23 +114,23 @@ export function App() {
   const title = book ? heading(book, texts) : null;
 
   return <div className="app">
-    <header className="topbar"><a className="wordmark" href="/" aria-label="Narrata 首页">Narrata</a><span className="work-title">{productTitle ?? "Gamebook"}</span>
-      <nav aria-label="作品与存档"><button disabled={busy} onClick={() => workFiles.current?.click()}>导入作品</button><button disabled={busy || !state} onClick={() => void execute({ kind: "export_save" })}>导出存档</button><button disabled={busy || !state} onClick={() => saveFile.current?.click()}>导入存档</button><button disabled={busy || !state} onClick={() => void execute({ kind: "restart" })}>重新开始</button></nav>
+    <header className="topbar"><a className="wordmark" href="/" aria-label="Narrata home">Narrata</a><span className="work-title">{productTitle ?? "Gamebook"}</span>
+      <nav aria-label="Book and saves"><button disabled={busy} onClick={() => workFiles.current?.click()}>Import book</button><button disabled={busy || !state} onClick={() => void execute({ kind: "export_save" })}>Export save</button><button disabled={busy || !state} onClick={() => saveFile.current?.click()}>Import save</button><button disabled={busy || !state} onClick={() => void execute({ kind: "restart" })}>Restart</button></nav>
       <input ref={workFiles} data-testid="work-files" type="file" accept=".narpack,.json,application/json" multiple hidden onChange={event => { void loadWork([...event.target.files ?? []]); event.target.value = ""; }} />
       <input ref={saveFile} data-testid="save-file" type="file" accept=".hex,.json,text/plain,application/json" hidden onChange={event => { void loadSave(event.target.files?.[0]); event.target.value = ""; }} />
     </header>
-    <div className="mobile-bar"><button aria-expanded={mobilePanel === "outline"} onClick={() => setMobilePanel(mobilePanel === "outline" ? null : "outline")}>目录 <span>⌄</span></button><button aria-expanded={mobilePanel === "inspector"} onClick={() => setMobilePanel(mobilePanel === "inspector" ? null : "inspector")}>旅程 <span>⌄</span></button></div>
-    {error ? <div role="alert" className="message error"><span>{error}</span><button onClick={() => setError(null)} aria-label="关闭错误提示">×</button></div> : null}
+    <div className="mobile-bar"><button aria-expanded={mobilePanel === "outline"} onClick={() => setMobilePanel(mobilePanel === "outline" ? null : "outline")}>Contents <span>⌄</span></button><button aria-expanded={mobilePanel === "inspector"} onClick={() => setMobilePanel(mobilePanel === "inspector" ? null : "inspector")}>Journey <span>⌄</span></button></div>
+    {error ? <div role="alert" className="message error"><span>{error}</span><button onClick={() => setError(null)} aria-label="Dismiss error">×</button></div> : null}
     {state?.warning ? <div role="status" className="message warning">{state.warning}</div> : null}
     {book && view && current && title && binding ? <div className="workspace">
       <Outline graphs={graphs} texts={texts} current={current} selected={selected} open={mobilePanel === "outline"} onSelect={inspectNode} onGraph={() => { setMap(true); setMobilePanel(null); }} />
       <main className="main-column">
-        {map ? <Suspense fallback={<p role="status">正在打开结构图……</p>}><GraphMap artifactId={view.artifact_id} graphs={graphs} resolver={binding.resolver} onSelect={inspectNode} onRead={() => { setMap(false); setMobilePanel(null); }} /></Suspense>
+        {map ? <Suspense fallback={<p role="status">Opening story graph…</p>}><GraphMap artifactId={view.artifact_id} graphs={graphs} resolver={binding.resolver} onSelect={inspectNode} onRead={() => { setMap(false); setMobilePanel(null); }} /></Suspense>
           : <Reader controller={binding.controller} slots={slots} messages={messages} classes={classes} headingId="passage-title" showPath={false} showState={false} showNavigation={false} disabled={externalBusy} />}
         <ReaderNavigation controller={binding.controller} messages={messages} classes={classes} disabled={externalBusy} />
-        <details className="project-export"><summary>作品文件</summary><button className="text-button" disabled={busy} onClick={() => void execute({ kind: "export_pack" })}>导出构件</button> · <button className="text-button" disabled={busy} onClick={() => void execute({ kind: "export_content" })}>导出内容包</button><p>作品由构件（结构）与内容包（文字）组成，导入时一并选择。存档需要对应的构件；换用另一份内容包不影响存档。重新开始会回到起点并保留已有路线。</p></details>
+        <details className="project-export"><summary>Book files</summary><button className="text-button" disabled={busy} onClick={() => void execute({ kind: "export_pack" })}>Export program</button> · <button className="text-button" disabled={busy} onClick={() => void execute({ kind: "export_content" })}>Export content</button><p>Import the program and content files together. A save uses its original program. You can swap translations and restart while keeping earlier routes.</p></details>
       </main>
       <Inspector book={book} texts={texts} title={title.text} selected={selected} open={mobilePanel === "inspector"} controller={binding.controller} busy={externalBusy} />
-    </div> : <main className="loading">{binding ? <Reader controller={binding.controller} slots={slots} messages={messages} showState={false} showPath={false} showNavigation={false} /> : <p role="status">{busy ? "正在打开故事……" : "暂时无法打开故事，请刷新后重试。"}</p>}</main>}
+    </div> : <main className="loading">{binding ? <Reader controller={binding.controller} slots={slots} messages={messages} showState={false} showPath={false} showNavigation={false} /> : <p role="status">{busy ? "Opening story…" : "Reload the page to open the story again."}</p>}</main>}
   </div>;
 }

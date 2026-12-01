@@ -5,13 +5,8 @@ import type { ViewReply } from "./protocol";
 
 export const messages: ReaderMessages = {
   ...readerMessages,
-  loading: "正在打开故事……", unavailable: "内容暂不可用", incompatible: "此内容无法显示",
-  error: "暂时无法更新故事，请重试。", retry: "重试", reload: "重新载入存档",
-  memory: "尚未保存到本机", saving: "正在保存", saved: "保存到本机", failed: "保存失败，请重新载入存档后继续。",
-  superseded: "另一页面已更新这份旅程。请重新载入存档后继续，当前操作未保存。", reloading: "正在重新载入存档",
-  choices: "当前可执行行动", path: "旅程时间线", state: "变量", previous: "上一步", next: "下一步", finished: "故事结束",
-  selection: (min, max) => min === 0 ? `最多选择 ${max} 项，也可以都不选` : min === max ? `选择 ${min} 项` : `选择 ${min}–${max} 项`,
-  submit: count => count === 0 ? "都不选，继续" : `确定（${count} 项）`,
+  saved: "Saved on this device",
+  selection: (min, max) => min === 0 ? `Choose up to ${max}, or continue without selecting` : readerMessages.selection(min, max),
 };
 export const classes: ReaderClasses = {
   reader: "reading", heading: "reading-heading", productTitle: "chapter-label", prose: "prose", lead: "lead-in",

@@ -46,8 +46,8 @@ function open(): Promise<IDBDatabase> {
   database ??= new Promise((resolve, reject) => {
     const request = indexedDB.open("narrata-gamebook", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("session");
-    request.onerror = () => reject(request.error ?? new Error("无法打开本机存储"));
-    request.onblocked = () => reject(new Error("存储被其他页面占用，请关闭旧页面后重试"));
+    request.onerror = () => reject(request.error ?? new Error("Unable to open device storage"));
+    request.onblocked = () => reject(new Error("Close other story tabs and try again"));
     request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
   });
   return database;
@@ -59,9 +59,9 @@ export async function readStored(): Promise<Stored | null> {
     const store = db.transaction("session", "readonly").objectStore("session");
     const active = store.get("active");
     const work = store.get("work");
-    const corrupt = () => reject(new Error("本机存档格式损坏；原记录已保留"));
-    active.onerror = () => reject(active.error ?? new Error("无法读取本机存档"));
-    work.onerror = () => reject(work.error ?? new Error("无法读取本机存档"));
+    const corrupt = () => reject(new Error("The local save is corrupt. The original record is preserved"));
+    active.onerror = () => reject(active.error ?? new Error("Unable to read the local save"));
+    work.onerror = () => reject(work.error ?? new Error("Unable to read the local save"));
     work.onsuccess = () => {
       const value: unknown = active.result;
       if (value === undefined) { resolve(null); return; }
@@ -88,9 +88,9 @@ export async function persist(record: KernelRecord, expectedRevision: string | n
     current.onsuccess = () => {
       const value: unknown = current.result;
       const parsed = value === undefined ? null : anyActive.safeParse(value);
-      if (parsed && !parsed.success) { failure = new Error("本机存档格式损坏；没有覆盖原记录"); tx.abort(); return; }
+      if (parsed && !parsed.success) { failure = new Error("The local save is corrupt. The original record is preserved"); tx.abort(); return; }
       const revision = parsed?.success ? parsed.data.revision : null;
-      if (revision !== expectedRevision) { failure = new Error("另一页面已更新这份旅程。请刷新后继续，当前操作未保存。"); tx.abort(); return; }
+      if (revision !== expectedRevision) { failure = new Error("Another page updated this journey. Reload saved progress to continue."); tx.abort(); return; }
       store.put(record, "active");
       if (extra.work) store.put(extra.work, "work");
       const backup = extra.backup;
@@ -101,7 +101,7 @@ export async function persist(record: KernelRecord, expectedRevision: string | n
       }
     };
     tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(failure ?? tx.error ?? new Error("存储事务被中止，当前操作未保存"));
-    tx.onerror = () => reject(failure ?? tx.error ?? new Error("无法保存到本机，当前操作已撤回"));
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("The storage transaction was canceled before saving"));
+    tx.onerror = () => reject(failure ?? tx.error ?? new Error("The device could not save this action"));
   });
 }

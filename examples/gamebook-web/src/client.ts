@@ -9,13 +9,13 @@ class ReaderClient {
   constructor() {
     this.worker.onmessage = (event: MessageEvent<unknown>) => {
       const parsed = replySchema.safeParse(event.data);
-      if (!parsed.success) { this.fail(new Error("运行时通信格式不匹配，请刷新页面")); return; }
+      if (!parsed.success) { this.fail(new Error("Reload the page to reconnect to the runtime")); return; }
       const reply = parsed.data;
       const pending = this.pending.get(reply.id);
       this.pending.delete(reply.id);
       if (reply.kind === "error") pending?.reject(reply.superseded ? new StoreSuperseded() : new Error(reply.message)); else pending?.resolve(reply);
     };
-    this.worker.onerror = event => this.fail(new Error(event.message || "运行线程发生错误"));
+    this.worker.onerror = event => this.fail(new Error(event.message || "The runtime worker stopped"));
     this.worker.onmessageerror = error => this.fail(new Error(errorMessage(error)));
   }
 

@@ -37,10 +37,10 @@ async function openWork(pack: Uint8Array, texts: string[], execution = execution
 async function freeWork(value: Work | undefined) { await value?.book.close(); value?.store?.close(); value?.content.free(); }
 async function defaultWork(): Promise<Work> {
   const response = await fetch(defaultPackUrl);
-  if (!response.ok) throw new Error(`无法载入默认作品（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(`Unable to load the sample book (HTTP ${response.status})`);
   return openWork(new Uint8Array(await response.arrayBuffer()), [defaultContent]);
 }
-function current(): Work { if (!work) throw new Error("故事尚未载入"); return work; }
+function current(): Work { if (!work) throw new Error("The story is still loading"); return work; }
 
 const BATCH = 4096;
 
@@ -92,7 +92,7 @@ async function boot(id: number): Promise<Reply> {
     const stored = await readStored();
     if (stored?.kind === "kernel") {
       candidate = await openWork(stored.work.pack, stored.work.content, stored.active.execution, stored.active.database);
-      if (candidate.book.artifactId !== stored.active.artifact_id) throw new Error("本机作品与存档不匹配；原记录已保留");
+      if (candidate.book.artifactId !== stored.active.artifact_id) throw new Error("The local book and save differ. The original record is preserved");
       revision = stored.active.revision; savedAt = stored.active.saved_at;
     } else if (stored?.kind === "r2") {
       candidate = await openWork(stored.work.pack, stored.work.content);
@@ -112,7 +112,7 @@ async function boot(id: number): Promise<Reply> {
   } catch (error) {
     await freeWork(candidate);
     storageAvailable = false; savedAt = null;
-    warning = `无法使用本机自动存档：${errorMessage(error)}。本次进度仅保留在此页面，请及时导出存档。`;
+    warning = `Local autosave is unavailable: ${errorMessage(error)}. Export your save before leaving this page.`;
     work = await defaultWork();
   }
   return view(id);
@@ -155,7 +155,7 @@ async function handle(request: Request): Promise<Reply> {
     case "restore": return change(request.id, book => book.restore(request.save), true);
     case "restart": {
       const root = (await current().book.inspect()).view.history[0];
-      if (!root) throw new Error("找不到故事起点");
+      if (!root) throw new Error("Story entry unavailable");
       return change(request.id, book => book.checkout(root.id), true);
     }
     case "open": {
@@ -176,7 +176,7 @@ let queue = Promise.resolve();
 self.addEventListener("message", (event: MessageEvent<unknown>) => {
   queue = queue.then(async () => {
     const parsed = requestSchema.safeParse(event.data);
-    if (!parsed.success) { self.postMessage({ id: 0, kind: "error", message: "无法识别的运行请求" } satisfies Reply); return; }
+    if (!parsed.success) { self.postMessage({ id: 0, kind: "error", message: "Unknown runtime request" } satisfies Reply); return; }
     try { self.postMessage(await handle(parsed.data)); }
     catch (error) { self.postMessage({ id: parsed.data.id, kind: "error", message: errorMessage(error), superseded: error instanceof StoreSuperseded } satisfies Reply); }
   });

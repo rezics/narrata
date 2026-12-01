@@ -19,7 +19,7 @@ export class Texts {
 
   scalar(value: ViewScalar): string {
     switch (value.type) {
-      case "bool": return value.value ? "是" : "否";
+      case "bool": return value.value ? "Yes" : "No";
       case "int": case "text": return value.value;
       case "ref": return this.text(value.value, missing(value.value));
     }
@@ -29,7 +29,7 @@ export class Texts {
 /** The page's heading: the last title presented, or the ending's. Items before it lead in. */
 export function heading(book: BookView, texts: Texts): { index: number; text: string } {
   const interaction = book.view.interaction;
-  if (interaction.kind === "finished") return { index: book.page.length, text: texts.text(interaction.title, "故事结束") };
+  if (interaction.kind === "finished") return { index: book.page.length, text: texts.text(interaction.title, "Story finished") };
   let index = -1;
   book.page.forEach((item, position) => { if (item.role === "title") index = position; });
   const item = book.page[index];
@@ -46,10 +46,10 @@ export function graphTitle(graphs: GraphAnalysis[], reference: GraphRef, texts: 
 export function nodeLabel(node: NodeAnalysis, graphs: GraphAnalysis[], texts: Texts): string {
   switch (node.kind) {
     case "passage": return texts.text(node.title, node.key ?? node.id);
-    case "call": return node.callee ? `调用 ${graphTitle(graphs, node.callee, texts)}` : "调用";
-    case "branch": return `条件 ${node.key ?? ""}`.trim();
-    case "mutate": return `更新 ${node.key ?? ""}`.trim();
-    case "return": return `返回 ${node.outcome ?? ""}`.trim();
+    case "call": return node.callee ? `Call ${graphTitle(graphs, node.callee, texts)}` : "Call";
+    case "branch": return `Condition ${node.key ?? ""}`.trim();
+    case "mutate": return `Update ${node.key ?? ""}`.trim();
+    case "return": return `Return ${node.outcome ?? ""}`.trim();
   }
 }
 

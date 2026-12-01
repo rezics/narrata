@@ -23,18 +23,18 @@ function nativeBook(execution: string, actions: string) {
 async function open(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "导出存档", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Export save", exact: true })).toBeEnabled();
 }
 
 async function act(page: Page, action: string, title: string) {
   await page.getByRole("button", { name: action, exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "导出存档", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Export save", exact: true })).toBeEnabled();
 }
 
 async function exportSave(page: Page): Promise<string> {
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出存档", exact: true }).click();
+  await page.getByRole("button", { name: "Export save", exact: true }).click();
   const download = await downloading;
   const path = await download.path();
   if (!path) throw new Error("download path unavailable");
@@ -148,7 +148,7 @@ test("three-pack story runs in Wasm and matches the native Rust commit", async (
   const save = await checkpointView(await exportSave(page));
   const expected = nativeBook(save.execution, "camp,letter,continue,rest,continue,road,help,continue,deliver");
   expect(save.cursor).toBe(expected.cursor);
-  await page.getByText("运行详情", { exact: true }).click();
+  await page.getByText("Runtime details", { exact: true }).click();
   await expect(page.getByText(expected.cursor, { exact: true })).toBeVisible();
   await expect(page.getByText(expected.artifact_id, { exact: true })).toBeVisible();
   await expect(page.locator(".inspector .variable-list > div").filter({ has: page.getByText("干粮", { exact: true }) }).locator("dd")).toHaveText("1");
@@ -162,19 +162,19 @@ test("local replies rejoin the passage and a multi-select takes up to two items"
   await act(page, "翻看桌上的登记册", "驿站登记册");
   await act(page, "用炭笔写下自己的名字", "驿站登记册");
   await expect(page.locator(".prose .reply")).toHaveText("你写下自己的名字。炭笔有些钝，最后一笔拖得很长。");
-  await expect(page.getByText("最多选择 2 项，也可以都不选", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /都不选，继续/ })).toBeEnabled();
+  await expect(page.getByText("Choose up to 2, or continue without selecting", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue without selecting/ })).toBeEnabled();
   await page.getByRole("checkbox", { name: "带上一截蜡烛", exact: true }).check();
   await page.getByRole("checkbox", { name: "带上一只空水壶", exact: true }).check();
   await expect(page.getByRole("checkbox", { name: "带上一卷麻绳", exact: true })).toBeDisabled();
   await capture(page, "desktop-multi-select.png");
-  await page.getByRole("button", { name: /确定（2 项）/ }).click();
+  await page.getByRole("button", { name: /Confirm \(2\)/ }).click();
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator(".lead-in .reply")).toHaveCount(2);
   await expect(page.locator(".lead-in")).toContainText("你合上木箱");
   await expect(page.getByRole("button", { name: "翻看桌上的登记册", exact: true })).toHaveCount(0);
   const variable = (label: string) => page.locator(".inspector .variable-list > div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd");
-  await expect(variable("登记册留名")).toHaveText("是");
+  await expect(variable("登记册留名")).toHaveText("Yes");
   await expect(variable("行囊物件")).toHaveText("2");
   await capture(page, "desktop-lead-in.png");
   const save = await checkpointView(await exportSave(page));
@@ -185,15 +185,15 @@ test("backtracking creates branches, and import restores a subgraph instance", a
   await open(page);
   await act(page, "到营地歇脚", "篝火夜谈");
   const save = await exportSave(page);
-  await act(page, "上一步", "旧驿站");
+  await act(page, "Previous step", "旧驿站");
   await act(page, "沿山路出发", "落石滚下");
   await expect(page.locator(".history")).toContainText("篝火夜谈");
   await expect(page.locator(".history")).toContainText("落石滚下");
   await expect(page.locator(".history .branch")).toHaveCount(2);
   await importSave(page, save);
   await expect(page.getByRole("heading", { name: "篝火夜谈", exact: true })).toBeVisible();
-  await page.getByText("运行详情", { exact: true }).click();
-  await expect(page.getByRole("heading", { name: "camp.visit · 实例 2", exact: true })).toBeVisible();
+  await page.getByText("Runtime details", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "camp.visit · instance 2", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "篝火夜谈", exact: true })).toBeVisible();
   await expect(page.locator(".prose")).toContainText("招呼过你 1 次");
@@ -259,9 +259,9 @@ test("two tabs cannot overwrite each other's newer persisted state", async ({ pa
   await open(second);
   await act(page, "到营地歇脚", "篝火夜谈");
   await second.getByRole("button", { name: "沿山路出发", exact: true }).click();
-  await expect(second.getByRole("alert")).toContainText("另一页面已更新");
+  await expect(second.getByRole("alert")).toContainText("Another page updated");
   await expect(second.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
-  await second.getByRole("button", { name: "重新载入存档", exact: true }).press("Enter");
+  await second.getByRole("button", { name: "Reload saved progress", exact: true }).press("Enter");
   await expect(second.getByRole("heading", { name: "篝火夜谈", exact: true })).toBeVisible();
   await expect(second.getByRole("alert")).toHaveCount(0);
 });
@@ -271,11 +271,11 @@ test("host body and option slots expose unavailable content without diagnostic r
   delete content.entries["main.station"];
   await open(page);
   await importWork(page, await readFile(packPath), JSON.stringify(content));
-  await expect(page.locator('.prose [data-content-status="unavailable"]')).toHaveText("内容暂不可用");
+  await expect(page.locator('.prose [data-content-status="unavailable"]')).toHaveText("Content unavailable");
   await expect(page.locator('.prose [data-content-status="unavailable"]')).not.toHaveAttribute("title", /.+/);
   await act(page, "到营地歇脚", "篝火夜谈");
-  await act(page, "上一步", "旧驿站");
-  await expect(page.locator('.prose [data-content-status="unavailable"]')).toHaveText("内容暂不可用");
+  await act(page, "Previous step", "旧驿站");
+  await expect(page.locator('.prose [data-content-status="unavailable"]')).toHaveText("Content unavailable");
   const optionLabels = Object.keys(content.entries).filter(key => key.startsWith("main.journey:station.") && key.endsWith(".label"));
   expect(optionLabels.length).toBeGreaterThan(0);
   for (const key of optionLabels) delete content.entries[key];
@@ -293,11 +293,11 @@ test("multi-selection supports the keyboard, count limits and checkout without k
   await expect(candle).toBeChecked();
   await page.getByRole("checkbox", { name: "带上一只空水壶", exact: true }).press("Space");
   await expect(page.getByRole("checkbox", { name: "带上一卷麻绳", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "确定（2 项）", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Confirm (2)", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true, level: 1 })).toBeFocused();
-  await act(page, "上一步", "驿站登记册");
+  await act(page, "Previous step", "驿站登记册");
   await expect(page.getByRole("checkbox", { name: "带上一截蜡烛", exact: true })).not.toBeChecked();
-  await expect(page.getByRole("button", { name: "都不选，继续", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue without selecting", exact: true })).toBeEnabled();
 });
 
 test("incompatible host content has a separate fallback and never exposes the provider's reason", async ({ page }) => {
@@ -305,7 +305,7 @@ test("incompatible host content has a separate fallback and never exposes the pr
   content.entries["main.station"] = { text: "{privateProviderDiagnostic}" };
   await open(page);
   await importWork(page, await readFile(packPath), JSON.stringify(content));
-  await expect(page.locator('.prose [data-content-status="incompatible"]')).toHaveText("此内容无法显示");
+  await expect(page.locator('.prose [data-content-status="incompatible"]')).toHaveText("Content cannot be displayed");
   await expect(page.locator("body")).not.toContainText("privateProviderDiagnostic");
   await expect(page.locator('.prose [data-content-status="incompatible"]')).not.toHaveAttribute("title", /.+/);
   await act(page, "到营地歇脚", "篝火夜谈");
@@ -325,11 +325,11 @@ test("a required multi-selection cannot submit fewer than its minimum", async ({
   await importWork(page, await readFile(join(directory, "story.narpack")), await readFile(contentPath, "utf8"));
   await act(page, "翻看桌上的登记册", "驿站登记册");
   await act(page, "用炭笔写下自己的名字", "驿站登记册");
-  await expect(page.getByRole("button", { name: "都不选，继续", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue without selecting", exact: true })).toBeDisabled();
   await page.getByRole("checkbox", { name: "带上一截蜡烛", exact: true }).check();
-  await expect(page.getByRole("button", { name: "确定（1 项）", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Confirm (1)", exact: true })).toBeDisabled();
   await page.getByRole("checkbox", { name: "带上一只空水壶", exact: true }).check();
-  await expect(page.getByRole("button", { name: "确定（2 项）", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Confirm (2)", exact: true })).toBeEnabled();
 });
 
 test("an R1 autosave is migrated on the default work and its record is kept", async ({ page }) => {
@@ -337,7 +337,7 @@ test("an R1 autosave is migrated on the default work and its record is kept", as
   await seed(page, { active: record });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "旅程结束", exact: true })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "无法使用本机自动存档" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Local autosave is unavailable" })).toHaveCount(0);
   await expect(page.locator(".history li")).toHaveCount(15);
   const save = await checkpointView(await exportSave(page));
   const directory = await mkdtemp(join(tmpdir(), "narrata-reader-"));
@@ -356,7 +356,7 @@ test("an R1 autosave that cannot be migrated stays untouched while the reader ru
   record.save = record.save.replace(/"artifact_id":\s*"[0-9a-f]{64}"/, `"artifact_id": "${"0".repeat(64)}"`);
   await seed(page, { active: record });
   await page.goto("/");
-  await expect(page.getByRole("status").filter({ hasText: "无法使用本机自动存档" })).toContainText("incompatible_save");
+  await expect(page.getByRole("status").filter({ hasText: "Local autosave is unavailable" })).toContainText("incompatible_save");
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
   await capture(page, "desktop-memory-mode.png");
   await act(page, "到营地歇脚", "篝火夜谈");
@@ -366,36 +366,36 @@ test("an R1 autosave that cannot be migrated stays untouched while the reader ru
 test("graph inspection is read-only and mobile controls remain usable", async ({ page }) => {
   await open(page);
   const before = await exportSave(page);
-  await page.getByRole("button", { name: "结构图", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "故事结构图", exact: true })).toBeVisible();
-  await expect(page.getByTestId("graph-level")).toHaveText("作品");
+  await page.getByRole("button", { name: "Story graph", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Story graph", exact: true })).toBeVisible();
+  await expect(page.getByTestId("graph-level")).toHaveText("Work");
   const units = await page.locator(".graph-list button").count();
   for (let row = 0; row < units; row++) {
     await page.locator(".graph-list button").nth(row).click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作者簇");
-    await expect(page.getByTestId("graph-status")).not.toHaveText("正在载入图……");
-    const station = page.getByRole("button", { name: "进入 旧驿站", exact: true });
+    await expect(page.getByTestId("graph-level")).toHaveText("Author group");
+    await expect(page.getByTestId("graph-status")).not.toHaveText("Loading graph…");
+    const station = page.getByRole("button", { name: "Open 旧驿站", exact: true });
     if (await station.count()) { await station.click(); break; }
-    await page.getByRole("button", { name: "作品概览", exact: true }).click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作品");
+    await page.getByRole("button", { name: "Work overview", exact: true }).click();
+    await expect(page.getByTestId("graph-level")).toHaveText("Work");
   }
-  await page.getByRole("button", { name: "检查 旧驿站", exact: true }).press("Enter");
-  await expect(page.getByRole("heading", { name: "节点连接", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Inspect 旧驿站", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Node connections", exact: true })).toBeVisible();
   await expect(page.locator(".node-details")).toContainText("main.journey.station");
   await capture(page, "desktop-graph.png");
   expect(await exportSave(page)).toBe(before);
-  await page.getByRole("button", { name: "返回阅读", exact: true }).click();
+  await page.getByRole("button", { name: "Return to reading", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
   await capture(page, "mobile-reader.png");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole("button", { name: /^目录/ }).click();
-  await expect(page.getByRole("complementary", { name: "叙事目录" })).toBeVisible();
-  await page.getByRole("button", { name: /^目录/ }).click();
+  await page.getByRole("button", { name: /^Contents/ }).click();
+  await expect(page.getByRole("complementary", { name: "Story contents" })).toBeVisible();
+  await page.getByRole("button", { name: /^Contents/ }).click();
   await page.getByRole("button", { name: "到营地歇脚", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "篝火夜谈", exact: true })).toBeFocused();
-  await page.getByRole("button", { name: /^旅程/ }).click();
-  await expect(page.getByRole("complementary", { name: "旅程检查器" })).toBeVisible();
+  await page.getByRole("button", { name: /^Journey/ }).click();
+  await expect(page.getByRole("complementary", { name: "Journey inspector" })).toBeVisible();
 });
 
 test("an interim R2 record upgrades through the checked commit remapping path", async ({ page }) => {
@@ -427,7 +427,7 @@ test("a failed interim R2 upgrade preserves the records and falls back to memory
   await seed(page, { active, work });
   const before = await stored(page);
   await page.goto("/");
-  await expect(page.getByRole("status").filter({ hasText: "无法使用本机自动存档" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Local autosave is unavailable" })).toBeVisible();
   await act(page, "到营地歇脚", "篝火夜谈");
   expect(await stored(page)).toEqual(before);
 });

@@ -30,8 +30,8 @@ export function Outline({ graphs, texts, current, selected, open, onSelect, onGr
   graphs: GraphAnalysis[]; texts: Texts; current: NodeAddress; selected: NodeAddress | null; open: boolean;
   onSelect: (node: NodeAddress) => void; onGraph: () => void;
 }) {
-  return <aside className={`outline side-panel ${open ? "mobile-open" : ""}`} aria-label="叙事目录">
-    <div className="panel-title"><h2>目录</h2><button className="text-button" onClick={onGraph}>结构图</button></div>
+  return <aside className={`outline side-panel ${open ? "mobile-open" : ""}`} aria-label="Story contents">
+    <div className="panel-title"><h2>Contents</h2><button className="text-button" onClick={onGraph}>Story graph</button></div>
     {graphs.map(graph => <details className="graph-group" key={`${graph.reference.package}.${graph.reference.graph}`} open>
       <summary>{graphTitle(graphs, graph.reference, texts)}</summary>
       <ol>{orderedNodes(graph).filter(n => n.kind === "passage" || n.kind === "call").map(node => {
@@ -39,13 +39,13 @@ export function Outline({ graphs, texts, current, selected, open, onSelect, onGr
         const active = sameNode(key, current);
         const inspected = selected && sameNode(key, selected);
         return <li key={node.id} className={`${active ? "active" : ""} ${inspected ? "inspected" : ""}`}>
-          <button onClick={() => onSelect(key)} aria-current={active ? "location" : undefined} title={`查看 ${nodeName(graphs, key)} 的连接`}>
-            <span className="node-dot" />{nodeLabel(node, graphs, texts).replace(/^调用 /, "")}
+          <button onClick={() => onSelect(key)} aria-current={active ? "location" : undefined} title={`Inspect connections for ${nodeName(graphs, key)}`}>
+            <span className="node-dot" />{nodeLabel(node, graphs, texts).replace(/^Call /, "")}
           </button>
         </li>;
       })}</ol>
     </details>)}
-    <p className="outline-note">选择目录节点可检查连接。<br />故事进度由正文中的行动推进。</p>
+    <p className="outline-note">Select a node to inspect its connections.<br />Choose an action in the story to advance.</p>
   </aside>;
 }
 
@@ -61,23 +61,23 @@ export function Inspector({ book, texts, title, selected, open, controller, busy
   const here = view.history.find(commit => commit.current);
   const pickedGraph = selected ? book.graphs.find(g => g.reference.package === selected.package && g.reference.graph === selected.graph) : undefined;
   const picked = pickedGraph?.nodes.find(n => n.id === selected?.node);
-  const edgeKinds: Record<string, string> = { call: "调用", return: "返回后", choice: "选择", condition: "条件", next: "继续" };
-  return <aside className={`inspector side-panel ${open ? "mobile-open" : ""}`} aria-label="旅程检查器">
-    <div className="panel-title"><h2>旅程</h2></div>
-    <section className="inspector-section"><h3>当前节点</h3><p className="current-location">{here ? graphTitle(book.graphs, here.graph, texts) : null} / {title}</p></section>
-    <section className="inspector-section"><h3>变量</h3><VariableList values={view.shared} texts={texts} /></section>
-    <section className="inspector-section"><h3>旅程时间线</h3>
+  const edgeKinds: Record<string, string> = { call: "Call", return: "Return", choice: "Choice", condition: "Condition", next: "Continue" };
+  return <aside className={`inspector side-panel ${open ? "mobile-open" : ""}`} aria-label="Journey inspector">
+    <div className="panel-title"><h2>Journey</h2></div>
+    <section className="inspector-section"><h3>Current node</h3><p className="current-location">{here ? graphTitle(book.graphs, here.graph, texts) : null} / {title}</p></section>
+    <section className="inspector-section"><h3>Variables</h3><VariableList values={view.shared} texts={texts} /></section>
+    <section className="inspector-section"><h3>Journey history</h3>
       <ReaderPath controller={controller} slots={slots} messages={messages} className="history" disabled={busy} />
     </section>
-    {picked && selected ? <section className="inspector-section node-details"><h3>节点连接</h3><strong>{nodeLabel(picked, book.graphs, texts)}</strong><code>{nodeName(book.graphs, selected)}</code>
+    {picked && selected ? <section className="inspector-section node-details"><h3>Node connections</h3><strong>{nodeLabel(picked, book.graphs, texts)}</strong><code>{nodeName(book.graphs, selected)}</code>
       <ul>{picked.edges.map((edge, i) => <li key={i}><span>{edgeKinds[edge.kind] ?? edge.kind}{edge.label || edge.key ? ` · ${texts.text(edge.label, edge.key ?? "")}` : ""}</span><code>{nodeName(book.graphs, edge.target)}</code></li>)}</ul>
-      {picked.edges.length === 0 ? <p>{picked.kind === "return" ? "此节点返回所属子图。" : "此节点没有出边。"}</p> : null}
+      {picked.edges.length === 0 ? <p>{picked.kind === "return" ? "This node returns from the subgraph." : "This node has no outgoing connections."}</p> : null}
     </section> : null}
-    <details className="advanced"><summary>运行详情</summary>
-      <div className="technical-id"><span>作品</span><code>{view.artifact_id}</code></div>
-      <div className="technical-id"><span>会话</span><code>{view.execution}</code></div>
-      <div className="technical-id"><span>提交</span><code>{view.cursor}</code></div>
-      {view.frames.map(frame => <section key={frame.instance}><h4>{frame.graph.package}.{frame.graph.graph} · 实例 {frame.instance}</h4><VariableList values={[...frame.parameters, ...frame.locals]} texts={texts} /></section>)}
+    <details className="advanced"><summary>Runtime details</summary>
+      <div className="technical-id"><span>Artifact</span><code>{view.artifact_id}</code></div>
+      <div className="technical-id"><span>Execution</span><code>{view.execution}</code></div>
+      <div className="technical-id"><span>Commit</span><code>{view.cursor}</code></div>
+      {view.frames.map(frame => <section key={frame.instance}><h4>{frame.graph.package}.{frame.graph.graph} · instance {frame.instance}</h4><VariableList values={[...frame.parameters, ...frame.locals]} texts={texts} /></section>)}
       {book.diagnostics.map((d, i) => <p key={i}>{d.path}：{d.message}</p>)}
     </details>
   </aside>;

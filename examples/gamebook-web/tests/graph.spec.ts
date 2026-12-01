@@ -29,13 +29,13 @@ test("production reader and lazy author graph share the host React instance", as
     await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
     console.info("production graph: reader ready, open graph");
     expect(requests.some(url => /graph-map|renderer|\.cbor/.test(url))).toBe(false);
-    await page.getByRole("button", { name: "结构图", exact: true }).click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作品");
+    await page.getByRole("button", { name: "Story graph", exact: true }).click();
+    await expect(page.getByTestId("graph-level")).toHaveText("Work");
     await page.locator(".graph-list button").first().click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作者簇");
+    await expect(page.getByTestId("graph-level")).toHaveText("Author group");
     await page.locator(".graph-list button").first().click();
-    await expect(page.getByTestId("graph-level")).toHaveText("节点");
-    await expect(page.getByTestId("graph-status")).not.toHaveText("正在载入图……");
+    await expect(page.getByTestId("graph-level")).toHaveText("Node");
+    await expect(page.getByTestId("graph-status")).not.toHaveText("Loading graph…");
     await expect(page.locator(".author-graph canvas")).not.toHaveCount(0);
     console.info("production graph: read painted labels");
     await expect.poll(() => page.locator(".author-graph canvas.sigma-labels").evaluate(element => {
@@ -72,8 +72,8 @@ test("author view loads after reading, switches three levels, resolves titles an
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
   expect(requests.some(url => /sigma|graphology|graph-map|\/story\.graph\//.test(url))).toBe(false);
   const title = await page.title();
-  await page.getByRole("button", { name: "结构图", exact: true }).click();
-  await expect(page.getByTestId("graph-level")).toHaveText("作品");
+  await page.getByRole("button", { name: "Story graph", exact: true }).click();
+  await expect(page.getByTestId("graph-level")).toHaveText("Work");
   await expect(page.locator(".author-graph canvas")).not.toHaveCount(0);
   const fetched = requests.filter(url => /\/story\.graph\/.+\.cbor/.test(url) && !url.includes("import"));
   expect(fetched).toHaveLength(2);
@@ -83,22 +83,22 @@ test("author view loads after reading, switches three levels, resolves titles an
   const count = await page.locator(".graph-list button").count();
   for (let row = 0; row < count; row++) {
     await page.locator(".graph-list button").nth(row).click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作者簇");
-    await expect(page.getByTestId("graph-status")).not.toHaveText("正在载入图……");
-    const station = page.getByRole("button", { name: "进入 旧驿站", exact: true });
+    await expect(page.getByTestId("graph-level")).toHaveText("Author group");
+    await expect(page.getByTestId("graph-status")).not.toHaveText("Loading graph…");
+    const station = page.getByRole("button", { name: "Open 旧驿站", exact: true });
     if (await station.count()) { await station.click(); found = true; break; }
-    await page.getByRole("button", { name: "作品概览", exact: true }).click();
-    await expect(page.getByTestId("graph-level")).toHaveText("作品");
+    await page.getByRole("button", { name: "Work overview", exact: true }).click();
+    await expect(page.getByTestId("graph-level")).toHaveText("Work");
   }
   expect(found).toBe(true);
-  await expect(page.getByTestId("graph-level")).toHaveText("节点");
-  await expect(page.getByRole("button", { name: "检查 旧驿站", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "检查 旧驿站", exact: true }).press("Enter");
+  await expect(page.getByTestId("graph-level")).toHaveText("Node");
+  await expect(page.getByRole("button", { name: "Inspect 旧驿站", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Inspect 旧驿站", exact: true }).press("Enter");
   await expect(page.locator(".node-details")).toContainText("main.journey.station");
-  await expect(page.getByTestId("graph-level")).toHaveText("节点");
-  await page.getByRole("button", { name: "上一层", exact: true }).click();
-  await expect(page.getByTestId("graph-level")).toHaveText("作者簇");
-  await page.getByRole("button", { name: "返回阅读", exact: true }).click();
+  await expect(page.getByTestId("graph-level")).toHaveText("Node");
+  await page.getByRole("button", { name: "Previous level", exact: true }).click();
+  await expect(page.getByTestId("graph-level")).toHaveText("Author group");
+  await page.getByRole("button", { name: "Return to reading", exact: true }).click();
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
   expect(await page.title()).toBe(title);
   expect(errors).toEqual([]);
@@ -136,8 +136,8 @@ test("framework-free mount enforces drawing limits in WebGL and retains the over
 test("corrupt lazy tiles surface a checked error and retain the prior level", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "旧驿站", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "结构图", exact: true }).click();
-  await expect(page.getByTestId("graph-level")).toHaveText("作品");
+  await page.getByRole("button", { name: "Story graph", exact: true }).click();
+  await expect(page.getByTestId("graph-level")).toHaveText("Work");
   await page.route("**/story.graph/*.cbor*", async route => {
     const filename = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const bytes = Buffer.from(readFileSync(resolve(root, "products/gamebook-demo/story.graph", filename))); bytes[bytes.length - 1]! ^= 1;
@@ -145,5 +145,5 @@ test("corrupt lazy tiles surface a checked error and retain the prior level", as
   });
   await page.locator(".graph-list button").first().click();
   await expect(page.getByRole("alert")).toContainText("payload SHA-256 mismatch");
-  await expect(page.getByTestId("graph-level")).toHaveText("作品");
+  await expect(page.getByTestId("graph-level")).toHaveText("Work");
 });

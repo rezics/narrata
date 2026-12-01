@@ -9,7 +9,7 @@ const objects = import.meta.glob<string>("../../../products/gamebook-demo/story.
 const initial: GraphSnapshot = { phase: "idle", screen: null, limited: false, error: null };
 const subscribeNone = () => () => undefined;
 const noSnapshot = () => initial;
-const levelNames = { work: "作品", cluster: "作者簇", node: "节点" };
+const levelNames = { work: "Work", cluster: "Author group", node: "Node" };
 
 export default function GraphMap({ artifactId, graphs, resolver, onSelect, onRead }: {
   artifactId: string; graphs: GraphAnalysis[]; resolver: ContentResolver; onSelect: (node: NodeAddress) => void; onRead: () => void;
@@ -25,9 +25,9 @@ export default function GraphMap({ artifactId, graphs, resolver, onSelect, onRea
     resolver, context: { languages: [...navigator.languages] },
     fetchObject: async id => {
       const url = objects[`../../../products/gamebook-demo/story.graph/${id}.cbor`];
-      if (!url) throw new Error("作品缺少此图对象");
+      if (!url) throw new Error("This publication is missing a graph object");
       const response = await fetch(url);
-      if (!response.ok) throw new Error(`无法载入图对象（HTTP ${response.status}）`);
+      if (!response.ok) throw new Error(`Unable to load the graph object (HTTP ${response.status})`);
       return new Uint8Array(await response.arrayBuffer());
     },
     onSelect: node => {
@@ -43,20 +43,20 @@ export default function GraphMap({ artifactId, graphs, resolver, onSelect, onRea
     if (node.enter) void (node.enter.partition === undefined ? controller?.enterCluster(node.enter.cluster) : controller?.enterPartition(node.enter.cluster, node.enter.partition));
     else options.onSelect?.(node);
   };
-  return <section className="graph-view" aria-label="故事结构图">
-    <div className="graph-toolbar"><div><h1>故事结构图</h1><p>作者视图会显示完整结构，包含尚未走过的路线。</p></div><button className="text-button" onClick={onRead}>返回阅读</button></div>
+  return <section className="graph-view" aria-label="Story graph">
+    <div className="graph-toolbar"><div><h1>Story graph</h1><p>The author view shows all routes.</p></div><button className="text-button" onClick={onRead}>Return to reading</button></div>
     {compatible ? <>
-      <nav className="graph-levels" aria-label="图层级"><button disabled={!screen || screen.level === "work" || snapshot.phase === "loading"} onClick={() => void controller?.showWork()}>作品概览</button>
-        <button disabled={!screen || screen.level === "work" || snapshot.phase === "loading"} onClick={() => void controller?.back()}>上一层</button>
-        <span data-testid="graph-level">{screen ? levelNames[screen.level] : "正在载入"}</span></nav>
-      <AuthorGraph options={options} onController={setController} onError={setMountError} className="author-graph" style={{ height: 480, position: "relative" }} label="故事结构关系" />
-      <p role="status" data-testid="graph-status">{snapshot.phase === "loading" ? "正在载入图……" : screen ? `${screen.nodes.length} 个节点 · ${screen.edges.length} 条关系` : "正在打开图……"}</p>
-      {screen?.level === "node" ? <p className="graph-label-hint">叠点数字表示重合的节点数；可从下方列表分别检查。</p> : null}
-      {snapshot.limited ? <p role="status">此层超过绘制上限，保留上一层视图。请选择较小的单元。</p> : null}
-      {snapshot.error || mountError ? <p role="alert">无法显示此图。{(snapshot.error ?? mountError)?.message}</p> : null}
-      {screen ? <details className="graph-list" open><summary>图中单元（{screen.nodes.length}）</summary><ul>
-        {screen.nodes.slice(0, 200).map(node => <li key={node.id}><button disabled={snapshot.phase === "loading"} onClick={() => activate(node)}>{node.enter ? `进入 ${node.label}` : `检查 ${node.label}`}</button></li>)}
-      </ul>{screen.nodes.length > 200 ? <p>列表显示前 200 项；在图中选择其他节点。</p> : null}</details> : null}
-    </> : <p role="status">这份作品没有匹配的已发布图对象。</p>}
+      <nav className="graph-levels" aria-label="Graph detail"><button disabled={!screen || screen.level === "work" || snapshot.phase === "loading"} onClick={() => void controller?.showWork()}>Work overview</button>
+        <button disabled={!screen || screen.level === "work" || snapshot.phase === "loading"} onClick={() => void controller?.back()}>Previous level</button>
+        <span data-testid="graph-level">{screen ? levelNames[screen.level] : "Loading…"}</span></nav>
+      <AuthorGraph options={options} onController={setController} onError={setMountError} className="author-graph" style={{ height: 480, position: "relative" }} label="Story connections" />
+      <p role="status" data-testid="graph-status">{snapshot.phase === "loading" ? "Loading graph…" : screen ? `${screen.nodes.length} nodes · ${screen.edges.length} connections` : "Opening graph…"}</p>
+      {screen?.level === "node" ? <p className="graph-label-hint">A badge counts overlapping nodes. Use the list to inspect one.</p> : null}
+      {snapshot.limited ? <p role="status">This view exceeds the drawing limit. Choose a smaller group.</p> : null}
+      {snapshot.error || mountError ? <p role="alert">Unable to display the graph. {(snapshot.error ?? mountError)?.message}</p> : null}
+      {screen ? <details className="graph-list" open><summary>Graph nodes ({screen.nodes.length})</summary><ul>
+        {screen.nodes.slice(0, 200).map(node => <li key={node.id}><button disabled={snapshot.phase === "loading"} onClick={() => activate(node)}>{node.enter ? `Open ${node.label}` : `Inspect ${node.label}`}</button></li>)}
+      </ul>{screen.nodes.length > 200 ? <p>The list shows the first 200 nodes. Select other nodes directly in the graph.</p> : null}</details> : null}
+    </> : <p role="status">This publication has no author graph.</p>}
   </section>;
 }
