@@ -101,7 +101,7 @@ with the `vn-dependencies` feature; the reader checks that module before opening
 Byte inputs and URL values are captured at initialization, so later caller mutation cannot
 silently change the module binding.
 
-The checked `reader.dependencies(cursor, limits)` query returns ADR 0025 version 1 for that exact
+The checked `reader.dependencies(cursor, limits)` query returns a dependency projection for that exact
 cursor and artifact. Limits are explicit; `complete`, `truncations` and `unknowns` describe what the
 bounded walk did and did not establish. The result contains references, not bodies or bytes.
 `reader.prepareCandidates(cursor, limits, signal)` fetches bounded graph objects outside the input
@@ -489,7 +489,7 @@ scrollable viewport, so long revealed journeys remain accessible on narrow scree
 ## Author graph
 
 Open this full-structure view only for an audience allowed to see unrevealed routes. It uses
-published ADR 0016 objects and precomputed coordinates. Hosts supply object fetching and their
+published graph objects and precomputed coordinates. Hosts supply object fetching and their
 existing content resolver; geometry contains IDs and references, never body text.
 
 ```ts

@@ -1699,7 +1699,7 @@ async function newBrief(args: string[]): Promise<void> {
       `engine: ${DEFAULT_ENGINE}                         # ${ENGINES.join(' | ')}`, 'effort: high', 'cases: []',
       'paths: []                             # name new files by capability, never g-NNN',
       'shared: []                            # e.g. adr:0012 to reserve an ADR number', 'depends: []', '---', '',
-      '## 结果', '', '## 检查', ''].join('\n'));
+      '## Outcome', '', '## Checks', ''].join('\n'));
     ledger.reserved = { ...ledger.reserved, [id]: goal };
     console.log(`${id} reserved for Goal ${goal}: ${goalBriefFile(goal, id)}`);
   });

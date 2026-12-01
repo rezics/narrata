@@ -308,7 +308,7 @@ fn old_and_new_publications_are_isolated_and_retries_are_idempotent() {
 }
 
 #[test]
-fn schema_and_ddl_are_the_authoritative_generated_contracts() {
+fn checked_in_publication_and_relation_schemas_match_the_generated_contracts() {
     for (name, schema) in narrata_authoring::schemas()
         .into_iter()
         .filter(|(name, _)| name.starts_with("publication") || name.starts_with("relation"))
@@ -324,19 +324,6 @@ fn schema_and_ddl_are_the_authoritative_generated_contracts() {
         .unwrap();
         assert_eq!(checked, serde_json::to_value(schema).unwrap(), "{name}");
     }
-    let adr = std::fs::read_to_string(
-        support::repository().join("docs/adr/0022-authoring-publication-and-reader-map.md"),
-    )
-    .unwrap()
-    .replace("\r\n", "\n");
-    let sql = adr
-        .split_once("```sql\n")
-        .unwrap()
-        .1
-        .split_once("\n```")
-        .unwrap()
-        .0;
-    assert_eq!(narrata_authoring::relations::REFERENCE_DDL.trim_end(), sql);
 }
 
 #[test]

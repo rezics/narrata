@@ -16,13 +16,13 @@ if (-not (Test-Path (Join-Path $root "docs/goals/$Goal/GOAL.md"))) { throw "docs
 $session = "narrata-$Goal"
 
 $prompt = @"
-你是 Narrata Goal $Goal 的 manager。读 docs/goals/$Goal/GOAL.md、它的 state.md 和
-docs/goals/manager.md，用 ``task goal -- goal start $Goal --manager $session`` 登记，然后运行这个
-Goal。你按 manager 章程的描述持有维护者的权限；文档是可供参考的做法，只有章程中的常设指示约束你。
+You manage Narrata Goal $Goal. Read docs/goals/$Goal/GOAL.md, its state.md,
+and docs/goals/manager.md. Register with ``task goal -- goal start $Goal --manager $session``
+and carry out the Goal using the documented manager workflow.
 "@
 
 # Single quotes inside the generated script are doubled; the script travels base64-encoded, so Windows Terminal never
-# parses its semicolons and the Chinese prompt survives the command line.
+# parses the command separators or changes the prompt.
 function Quote([string]$text) { "'" + $text.Replace("'", "''") + "'" }
 $script = @"
 Get-ChildItem Env: | Where-Object { (`$_.Name -like 'CLAUDE*') -and (`$_.Name -ne 'CLAUDE_CODE_GIT_BASH_PATH') } |
