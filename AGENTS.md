@@ -10,7 +10,7 @@ Use English for project documentation, comments, and UI chrome. Preserve localiz
 
 Write tests with the implementation and run the affected checks. Use `task check:r1` for the node stack and web reader, `task check:g5` for earlier kernel crates, `task test:scripts` for repository scripts, and `task docs:check` for documentation changes.
 
-Commit completed, verified changes locally without waiting for another confirmation. Keep commits scoped to the work. Push when the maintainer asks for a push.
+Commit completed, verified changes locally without waiting for another confirmation. Make each commit one logical change and include its relevant tests and documentation. Keep each commit independently buildable and verifiable. Push when the maintainer asks for a push.
 
 Never modify REZICS repositories. Record host capability requests in [REZICS integration](docs/integrations/rezics.md).
 
