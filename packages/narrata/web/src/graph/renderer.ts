@@ -54,11 +54,18 @@ export function createRenderer(container: HTMLElement, select: (node: GraphNode)
       const sameGeometry = previous && previous.level === screen.level && previous.cluster === screen.cluster && previous.partition === screen.partition
         && previous.edges === screen.edges && previous.nodes.length === screen.nodes.length;
       nodes = new Map(screen.nodes.map(node => [node.id, node]));
-      if (sameGeometry) for (const node of screen.nodes) graph.setNodeAttribute(node.id, "label", node.label);
+      const dense = screen.nodes.length > 200;
+      const label = (node: GraphNode) => dense && node.label === `〔${node.id}〕` ? "" : node.label;
+      if (sameGeometry) for (const node of screen.nodes) graph.setNodeAttribute(node.id, "label", label(node));
       else {
         graph.clear();
-        for (const node of screen.nodes) graph.addNode(node.id, { x: node.x, y: -node.y, label: node.label, forceLabel: screen.nodes.length <= 200, size: screen.level === "node" ? 5 : 8, color: node.ghost ? "#8a9a94" : "#845c39" });
-        for (const edge of screen.edges) graph.addDirectedEdgeWithKey(edge.id, edge.source, edge.target, { size: 1.25, color: edge.mask & 8 ? "#845c39" : "#8a9a94" });
+        const pointSize = dense ? 2 : screen.level === "node" ? 5 : 8;
+        for (const node of screen.nodes) graph.addNode(node.id, {
+          x: node.x, y: -node.y, label: label(node), forceLabel: !dense, size: pointSize, color: node.ghost ? "#8a9a94" : "#845c39",
+        });
+        for (const edge of screen.edges) graph.addDirectedEdgeWithKey(edge.id, edge.source, edge.target, {
+          size: dense ? 0.6 : 1.25, color: edge.mask & 8 ? "#845c39" : "#8a9a94",
+        });
         sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
       }
       previous = screen;
