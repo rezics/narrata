@@ -99,6 +99,20 @@ test("host binds online saves and reader maps to the authenticated execution", a
         artifactId: catalogue.artifactId, cursor: confirmed.cursor,
       });
       assert.ok(map.units.some(unit => unit.content.key === "hold"));
+      assert.ok(map.edges.some(edge => edge.option === visit.id));
+      for (const [language, text] of [["en", "Visit the cargo hold"], ["zh-Hans", "去货舱看看"]] as const) {
+        const translations = await post("content", reader.token, {
+          artifactId: map.artifact_id, language,
+          items: [visit.id, "option:" + "00".repeat(16)].map(id => ({
+            kind: "label", provider: "hosted-book", key: "option-id." + id,
+          })),
+        });
+        assert.equal(translations.status, 200);
+        assert.deepEqual(await translations.json(), [
+          { status: "ok", revision: `harbor-lights:1:${language}`, payload: { text } },
+          { status: "unavailable" },
+        ]);
+      }
     } finally { await book.close(); }
   } finally {
     if (server.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));

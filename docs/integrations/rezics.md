@@ -17,7 +17,9 @@ At a chapter-end choice, load the confirmed execution before enabling its action
 
 ## Hosted Book reference
 
-[Harbor Lights](../../examples/gamebook-web/README.md) demonstrates ordinary chapter navigation, insertion and publication of a chapter-end choice, a saved detour, bilingual reading, and author and reader maps. Run it with `task hosted-book:dev`. The [document adapter](../../examples/gamebook-web/src/hosted-book/document.ts) and [authoring flow](../../examples/gamebook-web/scripts/hosted-book-source.ts) show the transfer points.
+[Harbor Lights](../../examples/gamebook-web/README.md) demonstrates nested chapter detours, a restored online save, publication of a chapter-end choice, and bilingual maps. Run it with `task hosted-book:dev`. The [document adapter](../../examples/gamebook-web/src/hosted-book/document.ts) and [authoring flow](../../examples/gamebook-web/scripts/hosted-book-source.ts) show the transfer points.
+
+Map clients can resolve labels in batches for the map's published edition and the host's selected reading language. A reader map only needs titles for revealed chapters and labels for the option IDs and references it contains. REZICS can index localized option labels at publication when they are authored in chapter Blocks JSON. The demo indexes option IDs from checked author records and resolves the labels through its in-memory translations.
 
 Use REZICS's native document validator and renderer in the real reader. Replace the example's local identity and in-process drafts with authorized account sessions and production revision storage. Use the existing save batch protocol for online writes. Check the source revisions and graph readiness before switching the current release. Old saves request their own immutable artifact rather than the current release pointer.
 

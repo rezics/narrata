@@ -1,5 +1,5 @@
 import type { GraphSource, OptionSource } from "@rezics/narrata/server";
-import { harborStops } from "../src/hosted-book/catalogue.ts";
+import { harborStops, hostedBookProvider } from "../src/hosted-book/catalogue.ts";
 
 type Stop = (typeof harborStops)[number] | "signal";
 type SceneLine = "title" | "enter" | "opening" | "help" | "leave" | "closing";
@@ -48,7 +48,6 @@ const copy = {
   },
 } satisfies Record<Stop, SceneCopy>;
 
-export const hostedBookProvider = "hosted-book";
 export const ref = (key: string) => ({ provider: hostedBookProvider, key });
 export const branch = (key: string, target: string): OptionSource => ({ key, label: ref(`option.${key}`), outcome: { kind: "branch", target } });
 export function earnTrust(option: OptionSource): OptionSource {

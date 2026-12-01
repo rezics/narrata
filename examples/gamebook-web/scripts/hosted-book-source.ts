@@ -1,12 +1,11 @@
 import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
 import type { Authoring, Diagnostic, DraftRecord, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
-import { hostedBookChapterIds } from "../src/hosted-book/catalogue.ts";
+import { hostedBookChapterIds, hostedBookProvider } from "../src/hosted-book/catalogue.ts";
 import {
   chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
   type ChapterDocument,
 } from "../src/hosted-book/document.ts";
-import { branch, earnTrust, harborScenes, hostedBookProvider, ref } from "./hosted-book-scenes.ts";
-export { hostedBookProvider };
+import { branch, earnTrust, harborScenes, ref } from "./hosted-book-scenes.ts";
 
 export const hostedBookId = "harbor-lights";
 export const hostedBookLanguages = ["en", "zh-Hans"] as const;
@@ -199,6 +198,7 @@ export interface HostedBookDraft {
 export interface HostedBookEdition extends HostedBookDraft {
   readonly publication: Publication;
   readonly diagnostics: readonly Diagnostic[];
+  readonly optionLabelKeys: ReadonlyMap<string, string>;
 }
 
 export interface HostedBookAuthoring {
@@ -245,8 +245,16 @@ function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedB
       throw new HostedBookAuthoringError(422, "The book draft did not pass publication checks", result.report.diagnostics);
     }
     try {
-      const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics };
-      return { edition, records: result.records.map(record => decodeRecord(record.bytes)) };
+      const checked = result.records.map(record => decodeRecord(record.bytes));
+      const optionLabelKeys = new Map<string, string>();
+      for (const record of checked) {
+        if (record.kind !== "choice_point") continue;
+        for (const option of record.payload.options) {
+          if (option.id && option.label?.provider === hostedBookProvider) optionLabelKeys.set(option.id, option.label.key);
+        }
+      }
+      const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics, optionLabelKeys };
+      return { edition, records: checked };
     } catch (error) {
       publication.free();
       throw error;

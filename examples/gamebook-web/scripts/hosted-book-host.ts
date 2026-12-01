@@ -8,10 +8,10 @@ import { CborError, ProtocolError } from "@rezics/narrata/storage";
 import { z } from "zod";
 import { ChoiceGraphService, GraphWriteConflict } from "../../../services/choice-graph/src/index.ts";
 import { ReferenceGraphStore } from "../../../services/choice-graph/src/files.ts";
-import { hostedBookChapterIds } from "../src/hosted-book/catalogue.ts";
+import { hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "../src/hosted-book/catalogue.ts";
 import {
   createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLabels, hostedBookLanguages,
-  hostedBookProvider, hostedBookToc,
+  hostedBookToc,
   HostedBookAuthoringError, type HostedBookChapter, type HostedBookEdition, type HostedBookLanguage,
 } from "./hosted-book-source.ts";
 import { openHostedBookStorage } from "./hosted-book-storage.ts";
@@ -130,7 +130,10 @@ function content(edition: HostedBookEdition, request: z.infer<typeof contentRequ
       const chapter = chapterId.safeParse(item.key);
       if (chapter.success) return { status: "document", ...snapshot(edition, request.language, chapter.data) };
     } else {
-      const text = Object.hasOwn(labels, item.key) ? labels[item.key] : undefined;
+      const key = item.key.startsWith(optionLabelPrefix)
+        ? edition.optionLabelKeys.get(item.key.slice(optionLabelPrefix.length))
+        : item.key;
+      const text = key && Object.hasOwn(labels, key) ? labels[key] : undefined;
       if (text !== undefined) return { status: "ok", revision: `${hostedBookId}:${edition.revision}:${request.language}`, payload: { text } };
     }
     return { status: "unavailable" };

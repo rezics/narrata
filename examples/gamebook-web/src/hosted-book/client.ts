@@ -1,10 +1,12 @@
 import {
-  AuthenticatedLibrary, WriteRejected, createOnlineSession, createReader, type ResolveItem,
+  AuthenticatedLibrary, WriteRejected, contentRequests, createOnlineSession, createReader, type ResolveItem,
 } from "@rezics/narrata/reader";
+import type { ReaderMapV1 } from "@rezics/narrata/reader-map";
+import type { ReaderMapLabels } from "@rezics/narrata/reader-map/react";
 import { createNativeContentAdapter, type NativeContentResult } from "@rezics/narrata/content/native";
 import { z } from "zod";
 import type { HostedBookTocEntry } from "../../scripts/hosted-book-source.ts";
-import { hostedBookChapterIds } from "./catalogue.ts";
+import { hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "./catalogue.ts";
 import { parseChapterDocument, toNativeChapter, type ChapterBlock } from "./document.ts";
 
 export const language = z.enum(["en", "zh-Hans"]);
@@ -107,9 +109,36 @@ function contentKey(item: ResolveItem) {
 }
 export async function resolveBookContent(artifact: string, lang: Language, items: readonly ResolveItem[]): Promise<NativeContentResult<ChapterBlock>[]> {
   const result = await json(resolvedContent, api + "content", post({ artifactId: artifact, language: lang, items: items.map(contentKey) }));
+  if (result.length !== items.length) throw new Error("Content response did not match the request.");
   return result.map(value => value.status === "document"
     ? { status: "document", document: toNativeChapter(value, value.revision) }
     : value);
+}
+
+export async function loadMapLabels(map: ReaderMapV1, lang: Language): Promise<ReaderMapLabels> {
+  const options = new Map<string, string>();
+  const units = new Map<string, string>();
+  const optionRefs = new Map<string, { provider: string; key: string }>();
+  for (const edge of map.edges) if (edge.option) {
+    optionRefs.set(edge.option, { provider: hostedBookProvider, key: optionLabelPrefix + edge.option });
+  }
+  for (const source of map.sources) for (const option of source.frontier) {
+    if (option.label) optionRefs.set(option.option, option.label);
+  }
+  const labels = [
+    ...[...optionRefs].map(([id, content]) => ({ id, target: options, content })),
+    ...map.units.map(unit => ({ id: unit.unit_id, target: units,
+      content: { provider: unit.content.provider, key: "chapter." + unit.content.key } })),
+  ];
+  let offset = 0;
+  for (const request of contentRequests(labels.map(({ content }) => ({ content })), {}, 256)) {
+    const results = await resolveBookContent(map.artifact_id, lang, request.items);
+    for (const result of results) {
+      const label = labels[offset++];
+      if (label && result.status === "ok" && "text" in result.payload) label.target.set(label.id, result.payload.text);
+    }
+  }
+  return { options, units };
 }
 
 export async function openReader(active: Account, lang: Language) {

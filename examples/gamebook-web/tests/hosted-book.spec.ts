@@ -69,7 +69,28 @@ test("publishes a chapter marker and restores a bilingual online branch with iso
   const map = await mapResponse;
   expect(map.ok()).toBe(true);
   await expect(page.getByRole("heading", { name: "Your revealed map" })).toBeVisible();
+  const choicesTaken = page.getByRole("list", { name: "Choices taken" });
+  const frontier = page.getByRole("list", { name: "Visible options" });
+  await expect(choicesTaken.getByText("去货舱看看")).toBeVisible();
+  await expect(choicesTaken.getByText("转达纸条上的消息")).toBeVisible();
+  await expect(frontier.getByText("请看守为你作保")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Visited story connections" }).locator("g title").filter({ hasText: "信号室" }).first()).toHaveText("信号室");
   await page.screenshot({ path: info.outputPath("chapter-end.png"), fullPage: true });
+  const returned = await reader.getAttribute("data-cursor");
+  let mapFetches = 0;
+  page.on("request", request => { if (request.url() === map.url()) mapFetches++; });
+  const translated = page.waitForRequest(request => {
+    if (!request.url().endsWith("/hosted-book-api/content")) return false;
+    const body = request.postDataJSON();
+    return body.language === "en" && body.items.some((item: { key: string }) => item.key.startsWith("option-id."));
+  });
+  await page.getByLabel("Text language").selectOption("en");
+  await expect(choicesTaken.getByText("Relay the message")).toBeVisible();
+  await expect(frontier.getByText("Ask the keeper to vouch for you")).toBeVisible();
+  const translationRequest = (await translated).postDataJSON();
+  expect(translationRequest.items.every((item: { kind: string }) => item.kind === "label")).toBe(true);
+  expect(mapFetches).toBe(0);
+  expect(await reader.getAttribute("data-cursor")).toBe(returned);
 
   const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {

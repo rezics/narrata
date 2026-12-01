@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Reader, useReader, type ContentSlotProps } from "@rezics/narrata/react";
 import type { ReaderMapV1 } from "@rezics/narrata/reader-map";
-import { captureMap, graphPath, openReader, type Account, type Language } from "./client.ts";
+import type { ReaderMapLabels } from "@rezics/narrata/reader-map/react";
+import { captureMap, graphPath, loadMapLabels, openReader, type Account, type Language } from "./client.ts";
 import { ChapterBlocks } from "./chapters.tsx";
 
 const RevealedReaderMap = lazy(async () => ({ default: (await import("@rezics/narrata/reader-map/react")).RevealedReaderMap }));
@@ -75,6 +76,23 @@ function PlayScreen({ active, lang, online }: { readonly active: Account; readon
     <Reader controller={controller} slots={slots} showPath={false} showState={false} />
     <button disabled={!ready || loadingMap} onClick={() => { void showMap(); }}>Show my route</button>
     {mapError && <p role="alert">{mapError}</p>}
-    {map && map.cursor === cursor && <Suspense fallback={<p role="status">Loading route…</p>}><RevealedReaderMap map={map.data} /></Suspense>}
+    {map && map.cursor === cursor && <LocalizedRoute map={map.data} lang={lang} />}
   </div>;
+}
+
+function LocalizedRoute({ map, lang }: { readonly map: ReaderMapV1; readonly lang: Language }) {
+  const [translated, setTranslated] = useState<{ map: ReaderMapV1; lang: Language; labels?: ReaderMapLabels }>();
+  useEffect(() => {
+    let live = true;
+    void loadMapLabels(map, lang).then(
+      labels => { if (live) setTranslated({ map, lang, labels }); },
+      () => { if (live) setTranslated({ map, lang }); },
+    );
+    return () => { live = false; };
+  }, [map, lang]);
+  const current = translated?.map === map && translated.lang === lang ? translated : undefined;
+  return <Suspense fallback={<p role="status">Loading route…</p>}>
+    <RevealedReaderMap map={map} labels={current?.labels} />
+    {current && !current.labels && <p role="status">Route labels unavailable.</p>}
+  </Suspense>;
 }
