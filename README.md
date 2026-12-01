@@ -4,7 +4,9 @@ Narrata is a Rust engine and toolkit for stateful interactive stories and online
 
 Authors publish immutable programs. The host supplies prose, translations, option labels, and media. The Web SDK provides readers and authoring tools for Gamebooks and visual novels.
 
-## Run the reference book
+## Browse the demos
+
+Run `task storybook:dev` at the repository root and open [Storybook](http://127.0.0.1:6006). The catalogue has the Gamebook and Visual Novel examples, including the reader's choice graph. Add `-- 1000` to explore the generated thousand-chapter book. [Demo catalogue](examples/storybook/README.md)
 
 From the repository root, run `task hosted-book:dev` and open [Harbor Lights](http://127.0.0.1:4173/?hosted-book). The example shows ordinary chapter navigation, a chapter-end choice editor, bilingual play, online saves, and revealed routes. [Reference book instructions](examples/gamebook-web/README.md)
 

@@ -1,0 +1,26 @@
+{
+  "name": "@narrata/storybook",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "storybook build --disable-telemetry --output-dir ../../.temp/storybook",
+    "check": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@storybook/react-vite": "11.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "storybook": "11.0.0",
+    "typescript": "~5.9.3",
+    "vite": "8.2.4"
+  }
+}

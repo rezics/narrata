@@ -11,6 +11,7 @@ Run the commands from the repository root with [Task](https://taskfile.dev/). Us
 | Node.js 24 in CI, npm, Bun 1.4, Task 3.52, and PostgreSQL 18 | [CI configuration](../../.github/workflows/ci.yml) |
 | PowerShell 7 | The scripts under [scripts](../../scripts/) |
 | TypeScript, Vite, React, Vitest, Playwright, and graph rendering | [SDK npm lock](../../packages/narrata/web/package-lock.json) and the example npm locks |
+| Storybook 11 with React and Vite | [Storybook npm lock](../../examples/storybook/package-lock.json) |
 | PGlite and node-postgres | [Storage npm lock](../../packages/narrata/kernel/js/package-lock.json) and the [Hosted Book npm lock](../../examples/gamebook-web/package-lock.json) |
 | Choice Graph Bun canary, Elysia 2 candidate, TypeScript 7.1 beta, TypeBox, node-postgres, JOSE, and Reylo | [Service package and pins](../../services/choice-graph/package.json) and [Bun lockfile](../../services/choice-graph/bun.lock) |
 
@@ -25,6 +26,7 @@ Web builds use `wasm32-unknown-unknown`. Earlier standalone bindings also use `w
 | `task check:hosted-book` | Chapter markers, authoring, online saves, Choice Graph reference, and Chromium |
 | `task check:hosted-book:scale` | Generated 1,000-chapter catalogue, playable survey, and choice graph in Chromium |
 | `task check:vn` | The visual novel browser reference |
+| `task check:storybook` | Static Storybook build and live Gamebook and Visual Novel previews in Chromium |
 | `task check:web-storage` | IndexedDB and browser storage |
 | `task check:server-storage` | PGlite and optional PostgreSQL tests for saves and relations |
 | `task check:choice-graph` | Choice Graph types, grants, and a restart of the HTTP service against PostgreSQL. Set `NARRATA_CHOICE_GRAPH_TEST_DATABASE_URL` first |

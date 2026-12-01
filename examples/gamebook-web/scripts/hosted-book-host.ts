@@ -17,7 +17,6 @@ import { openHostedBookStorage } from "./hosted-book-storage.ts";
 
 const apiPrefix = "/hosted-book-api/";
 const graphPrefix = "/choice-graph/v1/";
-const sessionCookie = "narrata_hosted_book";
 const sessionLimit = 64;
 const jsonLimit = 64 * 1024;
 const storeMessageLimit = 32 * 1024 * 1024;
@@ -58,7 +57,7 @@ function sameOrigin(request: IncomingMessage): boolean {
   return request.headers.origin === `http://${authority}`;
 }
 
-function cookie(request: IncomingMessage): string | undefined {
+function cookie(request: IncomingMessage, sessionCookie: string): string | undefined {
   for (const field of request.headers.cookie?.split(";") ?? []) {
     const entry = field.trim();
     if (entry.startsWith(`${sessionCookie}=`)) {
@@ -148,7 +147,8 @@ function content(edition: HostedBookEdition, request: z.infer<typeof contentRequ
 }
 
 /** Local reference authentication and HTTP wiring. REZICS supplies its own session and storage ports. */
-export async function createHostedBookHost(chapters?: number) {
+export async function createHostedBookHost(chapters?: number, preview: "standalone" | "storybook" = "standalone") {
+  const sessionCookie = preview === "storybook" ? "narrata_storybook_hosted_book" : "narrata_hosted_book";
   const temporary = fileURLToPath(new URL("../../../.temp/", import.meta.url));
   await mkdir(temporary, { recursive: true });
   const directory = await mkdtemp(join(temporary, "hosted-book-"));
@@ -296,7 +296,7 @@ export async function createHostedBookHost(chapters?: number) {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       const isGraph = url.pathname.startsWith(graphPrefix);
       if (!isGraph && !url.pathname.startsWith(apiPrefix)) return false;
-      const token = cookie(request);
+      const token = cookie(request, sessionCookie);
       const session = token ? sessions.get(token) : undefined;
       try {
         if (isGraph) await serveGraph(request, response, url, session);

@@ -66,6 +66,39 @@ tasks:
       - task: choice-graph:install
       - npm ci
       - npm run dev
+  storybook:dev:
+    desc: Open every browser demo in Storybook, optionally setting the Hosted Book chapter count
+    env:
+      NARRATA_HOSTED_BOOK_CHAPTERS: '{{default "7" .CLI_ARGS}}'
+    cmds:
+      - task: storybook:prepare
+      - npm --prefix examples/storybook run dev
+  storybook:build:
+    desc: Build the Storybook catalogue under .temp/storybook
+    dir: examples/storybook
+    cmds:
+      - npm ci
+      - npm run build
+  check:storybook:
+    desc: Build the catalogue and test the live browser demos in Chromium
+    cmds:
+      - task: storybook:prepare
+      - npm --prefix examples/storybook run check
+      - npm --prefix examples/storybook run build
+      - task: storybook:test
+  storybook:prepare:
+    internal: true
+    cmds:
+      - npm --prefix examples/storybook ci
+      - npm --prefix examples/gamebook-web ci
+      - npm --prefix examples/visual-novel-web ci
+      - npm --prefix examples/gamebook-web run prepare:runtime
+  storybook:test:
+    internal: true
+    dir: examples/storybook
+    cmds:
+      - npx playwright install chromium
+      - npm run test:e2e
   choice-graph:build:
     desc: Build the independent choice graph service for Node or Bun
     deps: [web:build]

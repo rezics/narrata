@@ -16,3 +16,4 @@
 /examples/visual-novel-web/dist/
 /examples/visual-novel-web/test-results/
 /examples/visual-novel-web/playwright-report/
+/examples/storybook/node_modules/

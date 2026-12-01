@@ -18,6 +18,7 @@ export default defineConfig({
     name: "hosted-book-reference",
     configureServer(server) {
       const chapterCount = hostedBookChapterCount(process.env.NARRATA_HOSTED_BOOK_CHAPTERS);
+      const preview = process.env.NARRATA_STORYBOOK_PREVIEW === "1" ? "storybook" : "standalone";
       type HostedBookHost = Awaited<ReturnType<typeof import("./scripts/hosted-book-host.ts").createHostedBookHost>>;
       let hosted: Promise<HostedBookHost> | undefined;
       server.httpServer?.once("close", () => {
@@ -25,7 +26,7 @@ export default defineConfig({
       });
       server.middlewares.use((request, response, next) => {
         if (!request.url?.startsWith("/hosted-book-api/") && !request.url?.startsWith("/choice-graph/v1/")) return next();
-        hosted ??= import("./scripts/hosted-book-host.ts").then(module => module.createHostedBookHost(chapterCount));
+        hosted ??= import("./scripts/hosted-book-host.ts").then(module => module.createHostedBookHost(chapterCount, preview));
         void hosted.then(host => host.handle(request, response)).then(handled => { if (!handled) next(); }).catch(next);
       });
     },
