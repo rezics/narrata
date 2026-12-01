@@ -1,0 +1,16 @@
+**
+!packages/
+!packages/narrata/
+!packages/narrata/web/
+!packages/narrata/web/package.json
+!packages/narrata/web/dist/
+!packages/narrata/web/dist/**
+!services/
+!services/choice-graph/
+!services/choice-graph/package.json
+!services/choice-graph/bun.lock
+!services/choice-graph/src/
+!services/choice-graph/src/**
+!services/choice-graph/db/
+!services/choice-graph/db/**
+!services/choice-graph/Dockerfile

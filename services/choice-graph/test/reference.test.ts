@@ -4,13 +4,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { openBook } from "@rezics/narrata/reader";
 import { decodeReaderMap } from "@rezics/narrata/reader-map";
-import { loadAuthoring, type Publication } from "@rezics/narrata/server";
-import { ChoiceGraphService, GraphWriteConflict, type AuthorizeGraph } from "../src/index.ts";
-import layout from "../../../fixtures/compat/choice-graph-service-v1/layout.json" with { type: "json" };
-
-const fixture = new URL("../../../fixtures/compat/publication-v1/", import.meta.url);
+import { ChoiceGraphService, GraphWriteConflict, InvalidReaderMap, type AuthorizeGraph } from "../src/index.ts";
+import { ReferenceGraphStore } from "../src/files.ts";
+import { confirmedMap, fixture, layout, requiredObject } from "./fixture.ts";
 const temp = resolve(fileURLToPath(new URL("../../../.temp/", import.meta.url)));
 const { publication_id: publicationId, work_id: workId, account_id: accountId, session_id: sessionId } = layout;
 const base = `https://graph.test/choice-graph/v1/${encodeURIComponent(workId)}/${publicationId}`;
@@ -28,46 +25,9 @@ async function inStore(run: (path: string) => Promise<void>): Promise<void> {
   }
 }
 
-async function fixturePublication() {
-  const api = await loadAuthoring();
-  const description = await readFile(new URL("publication.json", fixture));
-  const publication = await api.readPublication(description, publicationId, reference =>
-    readFile(new URL(`objects/${reference.object_id}.${reference.encoding}`, fixture)));
-  return { api, publication };
-}
-
-function requiredObject(publication: Publication, id: string) {
-  const bytes = publication.object(id);
-  assert(bytes);
-  return bytes;
-}
-
-async function confirmedMap() {
-  const { api, publication } = await fixturePublication();
-  const book = await openBook({
-    execution: "execution:47000000000000000000000000000000",
-    manifest: requiredObject(publication, publication.artifactId.slice(9)),
-    fetchChunk: async id => requiredObject(publication, id),
-  });
-  try {
-    const evolution = api.createEvolution();
-    try {
-      await evolution.registerPublication(publication);
-      await evolution.restoreSave(await book.exportSave());
-      const visits = await evolution.visits();
-      try {
-        return { publication, map: visits.readerMap(publication) };
-      } finally { visits.free(); }
-    } finally { await evolution.close(); }
-  } catch (error) {
-    publication.free();
-    throw error;
-  } finally { await book.close(); }
-}
-
 test("published graph and confirmed personal map survive reopening without any engine or save access", () => inStore(async directory => {
   const { publication, map } = await confirmedMap();
-  const service = new ChoiceGraphService(directory);
+  const service = new ChoiceGraphService(new ReferenceGraphStore(directory));
   const source = map.sources[0];
   assert(source);
   const scope = { workId, publicationId, accountId, sessionId, cursor: source.cursor };
@@ -86,7 +46,7 @@ test("published graph and confirmed personal map survive reopening without any e
     assert.equal(createHash("sha256").update(storedMap).digest("hex"), layout.reader_map_sha256);
   } finally { publication.free(); }
 
-  const reopened = new ChoiceGraphService(directory);
+  const reopened = new ChoiceGraphService(new ReferenceGraphStore(directory));
   const response = await reopened.handle(mapRoute, reader);
   assert(response?.ok);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
@@ -124,7 +84,7 @@ test("reads the frozen version 1 layout and refuses altered graph object bytes",
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, bytes);
   }
-  const reopened = new ChoiceGraphService(directory);
+  const reopened = new ChoiceGraphService(new ReferenceGraphStore(directory));
   const map = await reopened.handle(new Request(`${base}/reader/${encodeURIComponent(sessionId)}/${encodeURIComponent(layout.cursor)}`), reader);
   assert.equal(await map?.text(), frozenMap);
   const index = new Request(`${base}/author/${graphIndexId}`);
@@ -141,12 +101,12 @@ test("concurrent confirmed snapshots preserve the first bytes, and invalid curso
   assert(source);
   const scope = { workId, publicationId, accountId, sessionId, cursor: source.cursor };
   try {
-    const first = new ChoiceGraphService(directory);
-    const second = new ChoiceGraphService(directory);
+    const first = new ChoiceGraphService(new ReferenceGraphStore(directory));
+    const second = new ChoiceGraphService(new ReferenceGraphStore(directory));
     await first.publish(workId, publication);
     await assert.rejects(
       first.recordReaderMap({ ...scope, cursor: `commit:${"0".repeat(64)}` }, map),
-      /Invalid reader map response/,
+      InvalidReaderMap,
     );
     const different = { ...map, sources: [{ ...source, complete: !source.complete }] };
     const results = await Promise.allSettled([first.recordReaderMap(scope, map), second.recordReaderMap(scope, different)]);

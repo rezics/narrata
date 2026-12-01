@@ -1,23 +1,35 @@
 {
-  "name": "@narrata/graph-service",
+  "name": "@narrata/choice-graph",
   "version": "0.1.0-alpha.1",
   "private": true,
+  "packageManager": "bun@1.4.4-canary.20261031.1",
   "type": "module",
   "exports": {
-    "types": "./dist/index.d.ts",
-    "import": "./dist/index.js"
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./gateway": { "types": "./dist/gateway.d.ts", "import": "./dist/gateway.js" },
+    "./publisher": { "types": "./dist/publisher.d.ts", "import": "./dist/publisher.js" }
   },
   "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc -p tsconfig.json",
-    "test": "bun test test"
+    "test": "bun test test",
+    "start": "bun src/server.ts",
+    "migrate": "bun src/migrate.ts",
+    "generate:sql": "reylo generate typescript 'db/queries/*.sql' --out src/queries.ts"
   },
   "dependencies": {
-    "@rezics/narrata": "file:../../packages/narrata/web"
+    "@rezics/narrata": "file:../../packages/narrata/web",
+    "elysia": "2.0.0-rc.1",
+    "jose": "6.2.14",
+    "pg": "8.23.1",
+    "reylo": "0.9.0",
+    "typebox": "1.4.3"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "typescript": "~5.9.3"
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "typescript": "7.1.0-beta"
   }
 }

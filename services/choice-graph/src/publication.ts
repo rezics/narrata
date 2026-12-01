@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Publication } from "@rezics/narrata/server";
 
 export const MAX_DESCRIPTION_BYTES = 4 * 1024 * 1024;
-const MAX_GRAPH_BYTES = 512 * 1024 * 1024;
+export const MAX_GRAPH_BYTES = 512 * 1024 * 1024;
 const ENVELOPE_BYTES = 56;
 const descriptionDomain = Buffer.from("narrata.nodes.publication");
 const envelopeMagic = Buffer.from("NARRATA\0");

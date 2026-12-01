@@ -1,6 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { isDigest, MAX_DESCRIPTION_BYTES } from "./publication.ts";
+import { GraphWriteConflict, type GraphStore, type GraphRegistration, type ReaderMapKey, type ReleaseKey } from "./store.ts";
 
 function fileError(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
@@ -29,10 +31,6 @@ export async function readBounded(path: string, limit: number): Promise<Uint8Arr
   }
 }
 
-export class GraphWriteConflict extends Error {
-  override name = "GraphWriteConflict";
-}
-
 /** The link publishes completed bytes atomically and preserves the first concurrent writer. */
 export async function putImmutable(path: string, bytes: Uint8Array): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -59,5 +57,53 @@ export async function putImmutable(path: string, bytes: Uint8Array): Promise<voi
     }
   } finally {
     await unlink(temporary);
+  }
+}
+
+function hashScope(...values: string[]): string {
+  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+/** Filesystem storage for the local book demonstration and historical regression tests. */
+export class ReferenceGraphStore implements GraphStore {
+  readonly #root: string;
+
+  constructor(directory: string) {
+    this.#root = resolve(directory, "choice-graph-v1");
+  }
+
+  #directory(release: ReleaseKey): string {
+    if (!isDigest(release.publicationId)) throw new Error("Invalid choice graph release");
+    return join(this.#root, hashScope(release.workId), release.publicationId);
+  }
+
+  #mapPath(key: ReaderMapKey): string {
+    if (!/^commit:[0-9a-f]{64}$/.test(key.cursor)) throw new Error("Invalid reader map scope");
+    return join(this.#directory(key), "readers", hashScope(key.accountId, key.sessionId), key.cursor.slice(7) + ".json");
+  }
+
+  async register({ release, description, objects }: GraphRegistration): Promise<void> {
+    const directory = this.#directory(release);
+    for (const [id, bytes] of objects) {
+      await putImmutable(join(directory, "objects", id + ".cbor"), bytes);
+    }
+    await putImmutable(join(directory, "publication.json"), description);
+  }
+
+  description(release: ReleaseKey) {
+    return readBounded(join(this.#directory(release), "publication.json"), MAX_DESCRIPTION_BYTES);
+  }
+
+  object(release: ReleaseKey, objectId: string, maximum: number) {
+    if (!isDigest(objectId)) throw new Error("Invalid choice graph object identity");
+    return readBounded(join(this.#directory(release), "objects", objectId + ".cbor"), maximum);
+  }
+
+  recordMap(key: ReaderMapKey, bytes: Uint8Array) {
+    return putImmutable(this.#mapPath(key), bytes);
+  }
+
+  map(key: ReaderMapKey, maximum: number) {
+    return readBounded(this.#mapPath(key), maximum);
   }
 }

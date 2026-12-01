@@ -37,4 +37,4 @@
 [ADR 0022](0022-authoring-publication-and-reader-map.md) 的既有格式，并为新服务保留独立的 v1
 路由及布局。v1 是首个服务布局，兼容样例和读取测试见
 [冻结布局](../../fixtures/compat/choice-graph-service-v1/layout.json)与
-[服务测试](../../services/choice-graph/test/graph-service.test.ts)。
+[本地参考测试](../../services/choice-graph/test/reference.test.ts)。生产部署见[选择图服务](../choice-graph.md)。

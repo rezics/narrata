@@ -7,6 +7,7 @@ import { AuthoringError, LibraryQuotaExceeded, LibraryUnavailable, loadAuthoring
 import { CborError, ProtocolError } from "@rezics/narrata/storage";
 import { z } from "zod";
 import { ChoiceGraphService, GraphWriteConflict } from "../../../services/choice-graph/src/index.ts";
+import { ReferenceGraphStore } from "../../../services/choice-graph/src/files.ts";
 import {
   createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLabels, hostedBookLanguages,
   hostedBookProvider, hostedBookToc,
@@ -141,7 +142,7 @@ export async function createHostedBookHost() {
   await mkdir(temporary, { recursive: true });
   const directory = await mkdtemp(join(temporary, "hosted-book-"));
   const author = await createHostedBookAuthoring();
-  const graph = new ChoiceGraphService(join(directory, "graphs"));
+  const graph = new ChoiceGraphService(new ReferenceGraphStore(join(directory, "graphs")));
   const storage = await openHostedBookStorage(join(directory, "saves")).catch(error => { author.close(); throw error; });
   const engine = await loadAuthoring();
   try { await graph.publish(hostedBookId, author.current().publication); }

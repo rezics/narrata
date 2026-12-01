@@ -18,7 +18,7 @@ cargo check -p narrata-nodes-wasm --no-default-features --target wasm32-unknown-
 cargo check -p narrata-authoring --target wasm32-unknown-unknown
 cargo check -p narrata-authoring-wasm --target wasm32-unknown-unknown
 
-npm --prefix services/choice-graph ci
+task choice-graph:install
 Push-Location examples/gamebook-web
 try {
     npm ci
