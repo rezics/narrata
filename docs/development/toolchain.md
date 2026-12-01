@@ -23,6 +23,7 @@ Web builds use `wasm32-unknown-unknown`. Earlier standalone bindings also use `w
 | `task check:r1` | Active Rust node stack, Wasm, Gamebook, Chromium, and generated-file consistency |
 | `task check:web` | SDK types, unit tests, size budgets, and an independent tarball install |
 | `task check:hosted-book` | Chapter markers, authoring, online saves, Choice Graph reference, and Chromium |
+| `task check:hosted-book:scale` | Generated 1,000-chapter catalogue, playable survey, and choice graph in Chromium |
 | `task check:vn` | The visual novel browser reference |
 | `task check:web-storage` | IndexedDB and browser storage |
 | `task check:server-storage` | PGlite and optional PostgreSQL tests for saves and relations |

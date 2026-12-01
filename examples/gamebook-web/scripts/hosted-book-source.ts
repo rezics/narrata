@@ -1,23 +1,26 @@
 import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
 import type { Authoring, Diagnostic, DraftRecord, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
-import { hostedBookChapterIds, hostedBookProvider } from "../src/hosted-book/catalogue.ts";
+import { hostedBookChapterIds, hostedBookProvider, maxHostedBookChapters } from "../src/hosted-book/catalogue.ts";
 import {
   chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
   type ChapterDocument,
 } from "../src/hosted-book/document.ts";
 import { branch, earnTrust, harborScenes, ref } from "./hosted-book-scenes.ts";
+import { generateHarborSurvey, surveyAnchors, type HarborSurvey } from "./hosted-book-survey.ts";
 
 export const hostedBookId = "harbor-lights";
 export const hostedBookLanguages = ["en", "zh-Hans"] as const;
 export type HostedBookLanguage = (typeof hostedBookLanguages)[number];
-export type HostedBookChapter = (typeof hostedBookChapterIds)[number];
+type BaseChapter = (typeof hostedBookChapterIds)[number];
 type LocalizedText = Readonly<Record<HostedBookLanguage, string>>;
-export type HostedBookDocuments = Readonly<Record<HostedBookLanguage, Readonly<Record<HostedBookChapter, ChapterDocument>>>>;
+type ChapterDocuments = Readonly<Record<BaseChapter, ChapterDocument> & Record<string, ChapterDocument>>;
+type Labels = Readonly<Record<HostedBookLanguage, Readonly<Record<string, string>>>>;
+export type HostedBookDocuments = Readonly<Record<HostedBookLanguage, ChapterDocuments>>;
 export type HostedBookTocEntry =
   | { readonly kind: "section"; readonly id: string; readonly title: LocalizedText; readonly children: readonly HostedBookTocEntry[] }
-  | { readonly kind: "chapter"; readonly id: HostedBookChapter; readonly title: LocalizedText };
+  | { readonly kind: "chapter"; readonly id: string; readonly title: LocalizedText };
 
-export const hostedBookLabels: Readonly<Record<HostedBookLanguage, Readonly<Record<string, string>>>> = {
+const hostedBookLabels: Labels = {
   en: {
     title: "Harbor Lights",
     "chapter.quay": "The quay", "chapter.hold": "The cargo hold",
@@ -40,7 +43,7 @@ export const hostedBookLabels: Readonly<Record<HostedBookLanguage, Readonly<Reco
   },
 };
 
-export const hostedBookToc: readonly HostedBookTocEntry[] = [
+const hostedBookToc: readonly HostedBookTocEntry[] = [
   {
     kind: "section", id: "harbor", title: { en: "At the harbor", "zh-Hans": "港口" }, children: [
       { kind: "chapter", id: "quay", title: { en: "The quay", "zh-Hans": "码头" } },
@@ -95,8 +98,10 @@ function call(graph: string, continuation: string): GraphSource["nodes"][string]
 
 const remainderPassage = { title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayRemainder } };
 
-function bookSource() {
+function bookSource(survey: HarborSurvey | undefined) {
   const quayStops = harborScenes.filter(scene => scene.id !== "signal");
+  const surveyOptions = survey ? [branch("enter-survey", "call-survey")] : [];
+  const surveyCalls: GraphSource["nodes"] = survey ? { "call-survey": call("survey", "remainder") } : {};
   const manifest: ProjectManifest = {
     format_version: 2, packages: { harbor: "harbor.json" }, product: {
       id: hostedBookId, title: ref("title"), entry: { package: "harbor", graph: "journey" }, shared: { trust: false },
@@ -110,11 +115,12 @@ function bookSource() {
           quay: { type_id: "narrata.passage", data: {
             title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayOpening, last: quayVisit },
             choice_points: [{ key: "route", placement: quayVisit, options: [
-              branch("visit", "visit"), ...quayStops.map(scene => scene.enter), branch("stay", "remainder"),
+              branch("visit", "visit"), ...quayStops.map(scene => scene.enter), ...surveyOptions, branch("stay", "remainder"),
             ] }],
           } },
           visit: call("hold", "remainder"),
           ...Object.fromEntries(quayStops.map(scene => [`call-${scene.id}`, call(scene.id, "remainder")])),
+          ...surveyCalls,
           remainder: { type_id: "narrata.passage", data: { ...remainderPassage, next: "ferry" } },
           dock: { type_id: "narrata.return", data: { outcome: "dock" } },
           ferry: { type_id: "narrata.return", data: { outcome: "ferry" } },
@@ -142,30 +148,29 @@ function bookSource() {
         },
       },
       ...Object.fromEntries(harborScenes.map(scene => [scene.id, scene.graph])),
+      ...survey?.graphs,
     },
   };
   return { manifest, packages: [["harbor", pkg]] as const };
 }
 
 type ChoiceRecord = Extract<DraftRecord, { kind: "choice_point" }>;
-function choiceRecord(records: readonly DraftRecord[], key: string): ChoiceRecord {
-  for (const record of records) if (record.kind === "choice_point" && record.payload.key === key) return record;
-  throw new Error(`Reference story choice ${key} is missing`);
-}
-
-function choiceId(record: ChoiceRecord): string {
-  if (!record.payload.id) throw new Error(`Reference story choice ${record.payload.key} has no minted identity`);
-  return record.payload.id;
-}
 
 function chapter(content: unknown[]): ChapterDocument {
   return parseChapterDocument({ version: "rezics-document-v1", profile: "blocks", doc: { type: "doc", content } });
 }
 
-function initialDocuments(records: readonly DraftRecord[]): HostedBookDocuments {
-  const route = choiceId(choiceRecord(records, "route"));
-  const sorting = choiceId(choiceRecord(records, "sorting"));
-  const packing = choiceId(choiceRecord(records, "packing"));
+function initialDocuments(records: readonly DraftRecord[], survey: HarborSurvey | undefined): HostedBookDocuments {
+  const choices = new Map<string, ChoiceRecord>();
+  for (const record of records) if (record.kind === "choice_point") choices.set(record.payload.key, record);
+  function choiceId(key: string): string {
+    const id = choices.get(key)?.payload.id;
+    if (!id) throw new Error(`Reference story choice ${key} has no minted identity`);
+    return id;
+  }
+  const route = choiceId("route");
+  const sorting = choiceId("sorting");
+  const packing = choiceId("packing");
   const paragraph = (id: string, prose: string) => ({ type: "paragraph", attrs: { id }, content: [{ type: "text", text: prose }] });
   function locale(language: HostedBookLanguage) {
     const copy = bodyText[language];
@@ -177,15 +182,22 @@ function initialDocuments(records: readonly DraftRecord[]): HostedBookDocuments 
     ]);
     hold = insertChoiceMarker(hold, { blockId: holdChoice, choicePointId: sorting, fallback: copy.marker, beforeBlockId: holdResumed });
     hold = insertChoiceMarker(hold, { blockId: holdReturn, choicePointId: packing, fallback: copy.marker, beforeBlockId: holdClosing });
-    const documents: Partial<Record<HostedBookChapter, ChapterDocument>> = { quay, hold };
+    const documents: Partial<Record<BaseChapter, ChapterDocument>> = { quay, hold };
     for (const scene of harborScenes) {
       documents[scene.id] = insertChoiceMarker(chapter([
         paragraph(scene.opening, scene.text.opening[language]), paragraph(scene.closing, scene.text.closing[language]),
-      ]), { blockId: scene.marker, choicePointId: choiceId(choiceRecord(records, scene.point)), fallback: copy.marker, beforeBlockId: scene.closing });
+      ]), { blockId: scene.marker, choicePointId: choiceId(scene.point), fallback: copy.marker, beforeBlockId: scene.closing });
     }
     const { pilot, tide, workshop, records: archive, signal } = documents;
     if (!pilot || !tide || !workshop || !archive || !signal) throw new Error("A chapter has no document");
-    return { quay, hold, pilot, tide, workshop, records: archive, signal };
+    const checkpoints = Object.fromEntries((survey?.chapters ?? []).map(scene => {
+      const anchors = surveyAnchors(scene.id);
+      const document = insertChoiceMarker(chapter([
+        paragraph(anchors.opening, scene.opening[language]), paragraph(anchors.closing, scene.closing[language]),
+      ]), { blockId: anchors.marker, choicePointId: choiceId(scene.id), fallback: copy.marker, beforeBlockId: anchors.closing });
+      return [scene.id, document];
+    }));
+    return { ...checkpoints, quay, hold, pilot, tide, workshop, records: archive, signal };
   }
   return { en: locale("en"), "zh-Hans": locale("zh-Hans") };
 }
@@ -199,9 +211,11 @@ export interface HostedBookEdition extends HostedBookDraft {
   readonly publication: Publication;
   readonly diagnostics: readonly Diagnostic[];
   readonly optionLabelKeys: ReadonlyMap<string, string>;
+  readonly labels: Labels;
 }
 
 export interface HostedBookAuthoring {
+  readonly toc: readonly HostedBookTocEntry[];
   draft(): HostedBookDraft;
   current(): HostedBookEdition;
   edition(artifactId: string): HostedBookEdition | undefined;
@@ -217,19 +231,19 @@ export class HostedBookAuthoringError extends Error {
   }
 }
 
-export function hostedBookChapterRevision(revision: number, language: HostedBookLanguage, chapterId: HostedBookChapter): string {
+export function hostedBookChapterRevision(revision: number, language: HostedBookLanguage, chapterId: string): string {
   return `${hostedBookId}:${revision}:${language}:${chapterId}`;
 }
 
 function outlineFor(draft: HostedBookDraft, language: HostedBookLanguage) {
-  function document(chapterId: HostedBookChapter) {
+  const units = Object.entries(draft.documents[language]).map(([chapterId, document]) => {
     const revision = hostedBookChapterRevision(draft.revision, language, chapterId);
-    return toNativeChapter({ revision, document: draft.documents[language][chapterId] }, revision);
-  }
-  return chapterContentOutline(hostedBookProvider, Object.fromEntries(hostedBookChapterIds.map(id => [id, document(id)])));
+    return [chapterId, toNativeChapter({ revision, document }, revision)] as const;
+  });
+  return chapterContentOutline(hostedBookProvider, Object.fromEntries(units));
 }
 
-function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedBookDraft, previous?: Publication) {
+function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedBookDraft, labels: Labels, previous?: Publication) {
   const english = outlineFor(draft, "en");
   if (JSON.stringify(english) !== JSON.stringify(outlineFor(draft, "zh-Hans"))) {
     throw new HostedBookAuthoringError(422, "Translations must share the same choice and paragraph anchors");
@@ -253,7 +267,7 @@ function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedB
           if (option.id && option.label?.provider === hostedBookProvider) optionLabelKeys.set(option.id, option.label.key);
         }
       }
-      const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics, optionLabelKeys };
+      const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics, optionLabelKeys, labels };
       return { edition, records: checked };
     } catch (error) {
       publication.free();
@@ -279,16 +293,24 @@ function checkedRecord(api: Authoring, record: DraftRecord): DraftRecord {
 }
 
 /** The reference host supplies access control, transport and graph registration around this flow. */
-export async function createHostedBookAuthoring(): Promise<HostedBookAuthoring> {
+export async function createHostedBookAuthoring(chapters: number = hostedBookChapterIds.length): Promise<HostedBookAuthoring> {
+  if (!Number.isSafeInteger(chapters) || chapters < hostedBookChapterIds.length || chapters > maxHostedBookChapters) {
+    throw new RangeError("Invalid hosted book chapter count");
+  }
+  const survey = generateHarborSurvey(chapters - hostedBookChapterIds.length);
+  const labels = survey ? {
+    en: { ...hostedBookLabels.en, ...survey.labels.en },
+    "zh-Hans": { ...hostedBookLabels["zh-Hans"], ...survey.labels["zh-Hans"] },
+  } : hostedBookLabels;
   const api = await loadAuthoring();
-  const source = bookSource();
+  const source = bookSource(survey);
   const minter = api.createMinter();
   const initial = (() => {
     try {
       const filled = minter.fill(source.manifest, source.packages);
       if (!filled.complete) throw new HostedBookAuthoringError(422, "Could not allocate reference story identities", filled.diagnostics);
       const records = filled.records.map(record => decodeRecord(record.bytes));
-      return compile(api, records, { revision: 1, documents: initialDocuments(records) });
+      return compile(api, records, { revision: 1, documents: initialDocuments(records, survey) }, labels);
     } catch (error) { minter.free(); throw error; }
   })();
   let current = initial.edition;
@@ -300,6 +322,7 @@ export async function createHostedBookAuthoring(): Promise<HostedBookAuthoring> 
   function checkOpen() { if (closed) throw new Error("Hosted book authoring has closed"); }
 
   return {
+    toc: survey ? [...hostedBookToc, survey.toc] : hostedBookToc,
     draft: () => structuredClone(draft),
     current: () => current,
     edition: artifactId => editions.get(artifactId),
@@ -342,7 +365,7 @@ export async function createHostedBookAuthoring(): Promise<HostedBookAuthoring> 
       if (current.revision === draft.revision) return current;
       const previous = current;
       const pendingDraft = draft;
-      const candidate = compile(api, records, pendingDraft, previous.publication);
+      const candidate = compile(api, records, pendingDraft, labels, previous.publication);
       let switched = false;
       try {
         await beforeSwitch?.(candidate.edition);

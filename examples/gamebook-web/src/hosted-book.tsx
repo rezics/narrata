@@ -32,7 +32,9 @@ function Toc({ items, lang, selected, select }: {
   readonly select: (chapter: ChapterId) => void;
 }) {
   return <ul>{items.map(item => <li key={item.id}>
-    {item.kind === "section" ? <><p>{item.title[lang]}</p><Toc items={item.children} lang={lang} selected={selected} select={select} /></>
+    {item.kind === "section" ? item.children.length >= 10
+      ? <details><summary>{item.title[lang]}</summary><Toc items={item.children} lang={lang} selected={selected} select={select} /></details>
+      : <><p>{item.title[lang]}</p><Toc items={item.children} lang={lang} selected={selected} select={select} /></>
       : <button type="button" aria-current={selected === item.id ? "page" : undefined} onClick={() => select(item.id)}>{item.title[lang]}</button>}
   </li>)}</ul>;
 }

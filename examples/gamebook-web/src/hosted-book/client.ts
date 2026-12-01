@@ -6,12 +6,12 @@ import type { ReaderMapLabels } from "@rezics/narrata/reader-map/react";
 import { createNativeContentAdapter, type NativeContentResult } from "@rezics/narrata/content/native";
 import { z } from "zod";
 import type { HostedBookTocEntry } from "../../scripts/hosted-book-source.ts";
-import { hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "./catalogue.ts";
+import { hostedBookChapterIdPattern, hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "./catalogue.ts";
 import { parseChapterDocument, toNativeChapter, type ChapterBlock } from "./document.ts";
 
 export const language = z.enum(["en", "zh-Hans"]);
 export type Language = z.infer<typeof language>;
-const chapterId = z.enum(hostedBookChapterIds);
+const chapterId = z.string().regex(hostedBookChapterIdPattern);
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const artifactId = z.string().regex(/^artifact:[0-9a-f]{64}$/);
 const edition = z.object({
@@ -34,11 +34,12 @@ function tocEntry(level: number): z.ZodType<HostedBookTocEntry> {
 const catalogue = edition.extend({ toc: z.array(tocEntry(6)).max(32), languages: z.array(language).max(2) });
 const document = z.unknown().transform(parseChapterDocument);
 const snapshot = z.object({ revision: z.string().min(1), document });
+const chapters = z.record(chapterId, document).refine(items => hostedBookChapterIds.every(id => Object.hasOwn(items, id)));
 const draft = z.object({
   revision: z.number().int().nonnegative(),
   documents: z.object({
-    en: z.record(chapterId, document),
-    "zh-Hans": z.record(chapterId, document),
+    en: chapters,
+    "zh-Hans": chapters,
   }),
 });
 const resolvedContent = z.array(z.discriminatedUnion("status", [

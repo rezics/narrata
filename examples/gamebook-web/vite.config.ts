@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { createReferenceHost } from "./scripts/reference-host.ts";
+import { hostedBookChapterCount } from "./src/hosted-book/catalogue.ts";
 
 export default defineConfig({
   plugins: [react(), {
@@ -16,6 +17,7 @@ export default defineConfig({
   }, {
     name: "hosted-book-reference",
     configureServer(server) {
+      const chapterCount = hostedBookChapterCount(process.env.NARRATA_HOSTED_BOOK_CHAPTERS);
       type HostedBookHost = Awaited<ReturnType<typeof import("./scripts/hosted-book-host.ts").createHostedBookHost>>;
       let hosted: Promise<HostedBookHost> | undefined;
       server.httpServer?.once("close", () => {
@@ -23,7 +25,7 @@ export default defineConfig({
       });
       server.middlewares.use((request, response, next) => {
         if (!request.url?.startsWith("/hosted-book-api/") && !request.url?.startsWith("/choice-graph/v1/")) return next();
-        hosted ??= import("./scripts/hosted-book-host.ts").then(module => module.createHostedBookHost());
+        hosted ??= import("./scripts/hosted-book-host.ts").then(module => module.createHostedBookHost(chapterCount));
         void hosted.then(host => host.handle(request, response)).then(handled => { if (!handled) next(); }).catch(next);
       });
     },

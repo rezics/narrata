@@ -8,11 +8,10 @@ import { CborError, ProtocolError } from "@rezics/narrata/storage";
 import { z } from "zod";
 import { ChoiceGraphService, GraphWriteConflict } from "../../../services/choice-graph/src/index.ts";
 import { ReferenceGraphStore } from "../../../services/choice-graph/src/files.ts";
-import { hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "../src/hosted-book/catalogue.ts";
+import { hostedBookChapterIdPattern, hostedBookProvider, optionLabelPrefix } from "../src/hosted-book/catalogue.ts";
 import {
-  createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLabels, hostedBookLanguages,
-  hostedBookToc,
-  HostedBookAuthoringError, type HostedBookChapter, type HostedBookEdition, type HostedBookLanguage,
+  createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLanguages,
+  HostedBookAuthoringError, type HostedBookEdition, type HostedBookLanguage,
 } from "./hosted-book-source.ts";
 import { openHostedBookStorage } from "./hosted-book-storage.ts";
 
@@ -33,7 +32,7 @@ interface Session {
 }
 
 const language = z.enum(hostedBookLanguages);
-const chapterId = z.enum(hostedBookChapterIds);
+const chapterId = z.string().regex(hostedBookChapterIdPattern);
 const artifactId = z.string().regex(/^artifact:[0-9a-f]{64}$/);
 const contentRequest = z.object({
   artifactId, language,
@@ -116,19 +115,19 @@ function identity(edition: HostedBookEdition) {
   };
 }
 
-function snapshot(edition: HostedBookEdition, locale: HostedBookLanguage, id: HostedBookChapter) {
-  return {
-    document: edition.documents[locale][id], revision: hostedBookChapterRevision(edition.revision, locale, id),
-  };
+function snapshot(edition: HostedBookEdition, locale: HostedBookLanguage, id: string) {
+  const document = edition.documents[locale][id];
+  return document ? { document, revision: hostedBookChapterRevision(edition.revision, locale, id) } : undefined;
 }
 
 function content(edition: HostedBookEdition, request: z.infer<typeof contentRequest>) {
-  const labels = hostedBookLabels[request.language];
+  const labels = edition.labels[request.language];
   return request.items.map(item => {
     if (item.provider !== hostedBookProvider) return { status: "unavailable" };
     if (item.kind === "body") {
       const chapter = chapterId.safeParse(item.key);
-      if (chapter.success) return { status: "document", ...snapshot(edition, request.language, chapter.data) };
+      const localized = chapter.success && snapshot(edition, request.language, chapter.data);
+      if (localized) return { status: "document", ...localized };
     } else {
       const key = item.key.startsWith(optionLabelPrefix)
         ? edition.optionLabelKeys.get(item.key.slice(optionLabelPrefix.length))
@@ -141,11 +140,11 @@ function content(edition: HostedBookEdition, request: z.infer<typeof contentRequ
 }
 
 /** Local reference authentication and HTTP wiring. REZICS supplies its own session and storage ports. */
-export async function createHostedBookHost() {
+export async function createHostedBookHost(chapters?: number) {
   const temporary = fileURLToPath(new URL("../../../.temp/", import.meta.url));
   await mkdir(temporary, { recursive: true });
   const directory = await mkdtemp(join(temporary, "hosted-book-"));
-  const author = await createHostedBookAuthoring();
+  const author = await createHostedBookAuthoring(chapters);
   const graph = new ChoiceGraphService(new ReferenceGraphStore(join(directory, "graphs")));
   const storage = await openHostedBookStorage(join(directory, "saves")).catch(error => { author.close(); throw error; });
   const engine = await loadAuthoring();
@@ -225,14 +224,16 @@ export async function createHostedBookHost() {
   async function serveApi(request: IncomingMessage, response: ServerResponse, url: URL, session: Session | undefined) {
     const route = url.pathname.slice(apiPrefix.length);
     if (request.method === "GET" && route === "catalogue") {
-      return json(response, 200, { ...identity(author.current()), toc: hostedBookToc, languages: hostedBookLanguages });
+      return json(response, 200, { ...identity(author.current()), toc: author.toc, languages: hostedBookLanguages });
     }
     if (request.method === "GET" && route === "chapter") {
       const locale = checked(language, url.searchParams.get("language"));
       const id = checked(chapterId, url.searchParams.get("id"));
       const artifact = url.searchParams.get("artifact");
       const edition = artifact === null ? author.current() : editionFor(checked(artifactId, artifact));
-      return json(response, 200, snapshot(edition, locale, id));
+      const localized = snapshot(edition, locale, id);
+      if (!localized) throw new RequestError(404, "Chapter unavailable");
+      return json(response, 200, localized);
     }
     if (request.method === "POST" && !sameOrigin(request)) throw new RequestError(403, "Hosted book writes require the local origin");
     if (request.method === "POST" && route === "session") {

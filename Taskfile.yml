@@ -45,10 +45,23 @@ tasks:
       - bun test src/hosted-book/document.test.ts unit
       - npx playwright install chromium
       - npm run test:e2e -- hosted-book.spec.ts
-  hosted-book:dev:
-    desc: Run the local interactive book at http://127.0.0.1:4173/?hosted-book
+  check:hosted-book:scale:
+    desc: Run the 1000-chapter Hosted Book journey in Chromium
     deps: [web:build]
     dir: examples/gamebook-web
+    env:
+      NARRATA_HOSTED_BOOK_CHAPTERS: '1000'
+    cmds:
+      - task: choice-graph:install
+      - npm ci
+      - npx playwright install chromium
+      - npm run test:e2e -- hosted-book-scale.spec.ts
+  hosted-book:dev:
+    desc: Run the local interactive book, optionally passing a total of 7 to 1000 chapters
+    deps: [web:build]
+    dir: examples/gamebook-web
+    env:
+      NARRATA_HOSTED_BOOK_CHAPTERS: '{{default "7" .CLI_ARGS}}'
     cmds:
       - task: choice-graph:install
       - npm ci
