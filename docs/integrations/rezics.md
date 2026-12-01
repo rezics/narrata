@@ -21,6 +21,8 @@ At a chapter-end choice, load the confirmed execution before enabling its action
 
 Map clients can resolve labels in batches for the map's published edition and the host's selected reading language. A reader map only needs titles for revealed chapters and labels for the option IDs and references it contains. REZICS can index localized option labels at publication when they are authored in chapter Blocks JSON. The demo indexes option IDs from checked author records and resolves the labels through its in-memory translations.
 
+The book host can give readers access to the full graph for a published edition. Authorize that read against the work's graph visibility and the reader's book access. Editing and publishing require their own grants. A revealed route requires access to the specific saved execution. Harbor Lights enables the full graph for signed-in readers of its current release.
+
 Use REZICS's native document validator and renderer in the real reader. Replace the example's local identity and in-process drafts with authorized account sessions and production revision storage. Use the existing save batch protocol for online writes. Check the source revisions and graph readiness before switching the current release. Old saves request their own immutable artifact rather than the current release pointer.
 
 The first-party Gamebook and VN SDKs have independent installation and reference-host tests. The reference host uses PGlite for gameplay saves and a local graph store. The standalone service provides the [PostgreSQL graph API](../choice-graph.md#http-contract).

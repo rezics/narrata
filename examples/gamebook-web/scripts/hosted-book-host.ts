@@ -222,7 +222,10 @@ export async function createHostedBookHost(chapters?: number) {
     }
     const result = await graph.handle(new Request(url), (_request, access) => {
       if (!session || access.workId !== hostedBookId) return null;
-      if (access.kind === "author") return session.author ? { kind: "author" } : null;
+      if (access.kind === "author") {
+        const current = access.publicationId === author.current().publication.publicationId;
+        return session.author || current ? { kind: "author" } : null;
+      }
       return access.sessionId === session.execution ? { kind: "reader", accountId: session.accountId } : null;
     });
     if (!result) return send(response, 404);

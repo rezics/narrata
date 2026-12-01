@@ -110,6 +110,12 @@ test("publishes a chapter marker and restores a bilingual online branch with iso
     await expect(otherPage.getByRole("navigation", { name: "Book contents" })).toBeVisible();
     await expect(otherPage.getByRole("button", { name: "Edit chapter" })).toHaveCount(0);
     expect((await other.request.get(map.url())).ok()).toBe(false);
+    await action(otherPage, "Choice graph");
+    const readerGraph = otherPage.getByRole("region", { name: "Published choice graph" });
+    await expect(readerGraph.locator('[data-graph-ready="yes"]')).toBeVisible();
+    await expect(readerGraph.locator("canvas").first()).toBeVisible();
+    await otherPage.reload();
+    await expect(readerGraph.locator('[data-graph-ready="yes"]')).toBeVisible();
     await action(otherPage, "Continue interactive reading");
     await action(otherPage, "Stay on the quay");
     await expect(otherPage.getByRole("button", { name: "Take the public ferry" })).toBeEnabled();

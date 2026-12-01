@@ -60,7 +60,10 @@ test("host binds online saves and reader maps to the authenticated execution", a
     const editorGraph = await fetch(graph + "/author", { headers: { Cookie: editor.token } });
     assert.equal(editorGraph.status, 200);
     const graphInfo = z.object({ index_object_id: z.string() }).parse(await editorGraph.json());
-    assert.equal((await fetch(graph + "/author", { headers: { Cookie: reader.token } })).status, 404);
+    assert.equal((await fetch(graph + "/author")).status, 404);
+    assert.equal((await fetch(graph + "/author", { headers: { Cookie: reader.token } })).status, 200);
+    assert.equal((await fetch(graph + "/author/" + graphInfo.index_object_id, { headers: { Cookie: reader.token } })).status, 200);
+    assert.equal((await post("publish", reader.token, { expectedRevision: 1 })).status, 403);
     const bareArtifact = catalogue.artifactId.slice("artifact:".length);
     const program = `${api}program/${bareArtifact}/`;
     assert.equal((await fetch(program + bareArtifact)).status, 401);
@@ -113,6 +116,11 @@ test("host binds online saves and reader maps to the authenticated execution", a
           { status: "unavailable" },
         ]);
       }
+      assert.equal((await post("insert", editor.token, { expectedRevision: 1, afterBlockId: "quay-remainder" })).status, 200);
+      assert.equal((await post("publish", editor.token, { expectedRevision: 2 })).status, 200);
+      assert.equal((await fetch(graph + "/author", { headers: { Cookie: reader.token } })).status, 404);
+      assert.equal((await fetch(graph + "/author", { headers: { Cookie: editor.token } })).status, 200);
+      assert.equal((await fetch(mapPath, { headers: { Cookie: reader.token } })).status, 200);
     } finally { await book.close(); }
   } finally {
     if (server.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
