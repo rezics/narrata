@@ -170,7 +170,7 @@ Narrata 负责场景依赖、推进与恢复语义；播放器负责资源准备
 
 图服务接受受检的发布和确认会话派生的地图快照。REZICS 挂载图视图时提供当前访问授权。
 参考流程在读者请求时记录对应游标的地图，记录后的图可独立读取。部署可为图服务配置自己的持久
-目录，扩展关系查询时仍由 Narrata 服务管理存储。见[图服务包](../../packages/narrata/graph-service/README.md)。
+目录，扩展关系查询时仍由 Narrata 服务管理存储。见[图服务包](../../services/choice-graph/README.md)。
 
 ### 固定 SDK 交付
 

@@ -6,7 +6,7 @@
 
 ## 选择图服务
 
-Narrata 维护独立的[选择图服务包](../../packages/narrata/graph-service/README.md)，用标准 Web
+Narrata 维护独立的[选择图服务包](../../services/choice-graph/README.md)，用标准 Web
 请求与响应提供作者图和已揭示地图读取。v1 使用私有持久目录。可在后续关系查询部署中复用
 `PostgresRelations` 和 `rezics-next` 的 TypeScript/Bun、Elysia、PostgreSQL 技术栈，图存储与
 迁移仍由 Narrata 服务管理。版本和权限边界见 [ADR 0026](../adr/0026-choice-graph-service.md)。

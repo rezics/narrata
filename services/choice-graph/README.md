@@ -8,4 +8,4 @@
 在仓库根目录运行 `task choice-graph:build` 构建 Web SDK 与服务包。
 ESM 输出位于 `dist/index.js`，可接入 Node 或 Bun。构建和验证命令由仓库工具链记录。
 部署时为服务配置独立的私有持久目录，目录所在文件系统须支持同目录硬链接。图和读者地图
-使用的版本、发布顺序与权限契约见 [ADR 0026](../../../docs/adr/0026-choice-graph-service.md)。
+使用的版本、发布顺序与权限契约见 [ADR 0026](../../docs/adr/0026-choice-graph-service.md)。

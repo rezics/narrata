@@ -14,7 +14,7 @@
     "test": "bun test test"
   },
   "dependencies": {
-    "@rezics/narrata": "file:../web"
+    "@rezics/narrata": "file:../../packages/narrata/web"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

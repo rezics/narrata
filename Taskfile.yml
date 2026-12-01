@@ -40,8 +40,8 @@ tasks:
     cmds:
       - task: choice-graph:install
       - npm ci
-      - npm --prefix ../../packages/narrata/graph-service run check
-      - npm --prefix ../../packages/narrata/graph-service test
+      - npm --prefix ../../services/choice-graph run check
+      - npm --prefix ../../services/choice-graph test
       - npm run check
       - bun test src/hosted-book/document.test.ts unit
       - npx playwright install chromium
@@ -57,13 +57,13 @@ tasks:
   choice-graph:build:
     desc: Build the independent choice graph service for Node or Bun
     deps: [web:build]
-    dir: packages/narrata/graph-service
+    dir: services/choice-graph
     cmds:
       - task: choice-graph:install
       - npm run build
   choice-graph:install:
     desc: Install the locked choice graph service dependencies
-    dir: packages/narrata/graph-service
+    dir: services/choice-graph
     cmds: [npm ci]
   web:build:
     desc: Build the standalone package, Gamebook reader, optional VN dependency reader and other Wasm assets

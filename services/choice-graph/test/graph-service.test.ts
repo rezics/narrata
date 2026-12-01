@@ -8,10 +8,10 @@ import { openBook } from "@rezics/narrata/reader";
 import { decodeReaderMap } from "@rezics/narrata/reader-map";
 import { loadAuthoring, type Publication } from "@rezics/narrata/server";
 import { ChoiceGraphService, GraphWriteConflict, type AuthorizeGraph } from "../src/index.ts";
-import layout from "../../../../fixtures/compat/choice-graph-service-v1/layout.json" with { type: "json" };
+import layout from "../../../fixtures/compat/choice-graph-service-v1/layout.json" with { type: "json" };
 
-const fixture = new URL("../../../../fixtures/compat/publication-v1/", import.meta.url);
-const temp = resolve(fileURLToPath(new URL("../../../../.temp/", import.meta.url)));
+const fixture = new URL("../../../fixtures/compat/publication-v1/", import.meta.url);
+const temp = resolve(fileURLToPath(new URL("../../../.temp/", import.meta.url)));
 const { publication_id: publicationId, work_id: workId, account_id: accountId, session_id: sessionId } = layout;
 const base = `https://graph.test/choice-graph/v1/${encodeURIComponent(workId)}/${publicationId}`;
 const author: AuthorizeGraph = () => ({ kind: "author" });
@@ -112,7 +112,7 @@ test("published graph and confirmed personal map survive reopening without any e
 }));
 
 test("reads the frozen version 1 layout and refuses altered graph object bytes", () => inStore(async directory => {
-  const frozenMap = (await readFile(new URL("../../../../fixtures/compat/choice-graph-service-v1/reader-map.json", import.meta.url), "utf-8")).trimEnd();
+  const frozenMap = (await readFile(new URL("../../../fixtures/compat/choice-graph-service-v1/reader-map.json", import.meta.url), "utf-8")).trimEnd();
   const graphIndexId = basename(layout.graph_index, ".cbor");
   const fixtures = [
     [layout.publication, await readFile(new URL("publication.json", fixture))],

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { AuthoringError, LibraryQuotaExceeded, LibraryUnavailable, loadAuthoring, type PostgresStore } from "@rezics/narrata/server";
 import { CborError, ProtocolError } from "@rezics/narrata/storage";
 import { z } from "zod";
-import { ChoiceGraphService, GraphWriteConflict } from "../../../packages/narrata/graph-service/src/index.ts";
+import { ChoiceGraphService, GraphWriteConflict } from "../../../services/choice-graph/src/index.ts";
 import {
   createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLabels, hostedBookLanguages,
   hostedBookProvider, hostedBookToc,
