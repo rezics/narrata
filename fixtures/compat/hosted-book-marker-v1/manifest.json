@@ -1,0 +1,34 @@
+{
+  "corpus_version": 1,
+  "format": "ADR 0027 hosted book choice markers in rezics-document-v1 Blocks JSON",
+  "artifacts": {
+    "legacy-chapter.json": {
+      "sha256": "4a47ba5b4851e3da58ce66f975110ef7fbfbaade1c2d47fd954b4ac9533414d7",
+      "revision": "crossing-r1",
+      "projection": [
+        { "id": "chapter-title", "text": "The crossing" },
+        { "id": "bridge", "text": "Below the bridge, water ran high." }
+      ],
+      "markers": {}
+    },
+    "supported-choice.json": {
+      "sha256": "a0d5d9fddc6dc1df844a538bf564efb60c2ab098be14a5812e2dd65b3f53dd03",
+      "revision": "crossing-r2",
+      "projection": [
+        { "id": "bridge", "text": "The bridge creaked." },
+        { "id": "crossing-decision", "choicePoint": "choice-point:4a3f980c6d43498eac798546ae408e5f" },
+        { "id": "bank", "text": "Reeds lined the far bank." }
+      ],
+      "markers": { "crossing-decision": "choice-point:4a3f980c6d43498eac798546ae408e5f" }
+    },
+    "unknown-extensions.json": {
+      "sha256": "c6e20d424be328658346a345472225ad3dfb5a83bf357b9c2747163c97018abe",
+      "revision": "crossing-r3",
+      "projection": [
+        { "id": "weather-chart", "text": "Water levels are rising." },
+        { "id": "future-decision", "text": "An interactive passage is available here." }
+      ],
+      "markers": {}
+    }
+  }
+}

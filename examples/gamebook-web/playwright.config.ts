@@ -1,10 +1,9 @@
 import { defineConfig } from "@playwright/test";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   testDir: "./tests",
-  outputDir: join(tmpdir(), "narrata-gamebook-playwright"),
+  outputDir: fileURLToPath(new URL("../../.temp/gamebook-playwright", import.meta.url)),
   timeout: 40_000,
   fullyParallel: false,
   workers: 1,

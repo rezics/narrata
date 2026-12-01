@@ -1,6 +1,7 @@
 # REZICS 集成
 
-更新：2026-10-31。首个产品 Gamingbook 采用正文阅读与分支选择；传统视觉小说随后纳入，方向是纯 Web、按需分发。本文据重建后的宿主重新整理首发能力请求，取代 2026-10-05 对 Occurrence、Expression、Structure 等宿主实现的映射假设。
+更新：2026-12-02。REZICS 为互动作品接入提供书籍、章节、嵌套目录与内容解析。
+Narrata 负责有状态的互动与选择图服务。以下能力请求以重建后的宿主为基线。
 
 Narrata 的工作不修改 REZICS 仓库（[决定 13](../product/decisions.md)）。本页供维护者交给 REZICS 评估和实施；“提出”表示尚未取得宿主接受及联合验收证据。字段、限额、交换格式以现有 schema 与 ADR 为准；需要改变格式时先写 ADR，本页不另定协议。
 
@@ -24,13 +25,15 @@ Narrata 的工作不修改 REZICS 仓库（[决定 13](../product/decisions.md)�
 
 | 能力 | 交付方 |
 | --- | --- |
-| 正文、选项文字、媒体、译本、授权、审核、内容修订与撤回 | REZICS |
-| 作品身份、草稿存放、发布入口、网站路由、用户身份与物理存储 | REZICS |
+| 书籍、章节、嵌套目录、正文、选项文字、媒体、译本、内容授权与生命周期 | REZICS |
+| 作品身份、草稿与游戏存档的宿主存储、发布入口、网站路由与用户身份 | REZICS |
 | 节点、选择、条件、后果、叙事 ID、编译、执行、历史、存档语义与迁移判断 | Narrata |
+| 选择图服务、图存储与关系投影、作者图、已揭示读者地图 | Narrata |
 | 宿主专用内容解析、原生正文渲染、账号与网络存储适配 | REZICS，消费 Narrata 的类型与一致性测试 |
 | 通用创作 API、发布对象生成、运行时包、阅读控制器、适配契约与诊断 | Narrata |
 
-正文与结构在运行时分开，作者工作视图里可以一起编辑。REZICS 不需要解释条件表达式、计算程序摘要或另写叙事解释器。
+书籍目录的层级、排序和翻章由 REZICS 的出版结构决定。互动分支与已揭示路线由 Narrata 提供。
+作者工作视图可以把正文与选择编辑组合在一起。
 
 ## 能力请求
 
@@ -48,7 +51,7 @@ Narrata 的工作不修改 REZICS 仓库（[决定 13](../product/decisions.md)�
 
 ### 作者草稿、选择编辑与私有预览
 
-REZICS 为作品保存正文、选项文字和 Narrata 的不透明结构记录，提供编辑权限、修订比较更新与冲突后保留输入。作者能在正文处插入选择、编辑条件与后果、指定去向并立即试玩；选择标记可以使用已注册的 extensionBlock 定义。宿主的记录存储与派生索引消费 Narrata authoring 的校验结果，不自行解读结构载荷（[ADR 0022](../adr/0022-authoring-publication-and-reader-map.md)）。
+REZICS 为作品保存正文、选项文字和 Narrata 的不透明草稿记录，提供编辑权限、修订比较更新与冲突后保留输入。作者经 Narrata 的编辑能力在正文处插入选择、编辑条件与后果、指定去向并试玩。选择标记可以使用已注册的 `extensionBlock` 定义。Narrata 校验结构记录，REZICS 按记录身份和修订存取载荷。见 [ADR 0022](../adr/0022-authoring-publication-and-reader-map.md)。
 
 预览绑定候选草稿及本次内容修订，使用与正式阅读相同的 Narrata 执行语义；预览不会发布作品或写入读者正式存档。
 
@@ -66,7 +69,7 @@ REZICS 提供稳定、不透明的内容单元和标签 key，映射到自身当
 
 ### 完整发布与不可变对象分发
 
-Narrata 从受检草稿与大纲生成发布对象；REZICS 接收对象集合，提供按摘要读取，并为作品保存当前可玩发布的指针。依赖对象完整上传、核验且必要读取已就绪后，以修订号切换当前发布；宿主复用其 command/receipt/outbox，异步工作完成前不把新发布暴露为可玩。
+Narrata 从受检草稿与大纲生成发布对象。REZICS 提供程序对象的按摘要读取，并为作品保存当前可玩发布的指针。接入选择图服务后，需展示选择图的发布由 Narrata 登记图对象与关系投影，确认图已就绪。依赖对象完整上传、核验且必要读取已就绪后，REZICS 复用 command/receipt/outbox 按修订号切换当前发布。
 
 运行中的会话按自身构件摘要加载，不能随“当前发布”变化混入其他版本的程序块。旧的无正文程序构件继续可读；正文和媒体仍遵守各自保留及撤回政策。对象存放不能借用仅接受图片的上传接口。构件与发布集合以 ADR 0013、0016、0022、0023 为基线；实际生成能力随 Narrata 交付包验证。
 
@@ -74,9 +77,36 @@ Narrata 从受检草稿与大纲生成发布对象；REZICS 接收对象集合�
 
 ### Gamebook 阅读入口与按需加载
 
-REZICS 在作品页给出开始/继续入口，独立的互动阅读路由懒加载 npm/Wasm 包，接入身份、ContentResolver 与宿主正文渲染；由 Narrata 控制选项合法性和推进。当前 SDK 已支持清单加 fetchChunk 的按需加载，普通网站路由无需提前加载引擎。
+REZICS 在作品页给出开始/继续入口。进入互动阅读时按需加载 npm/Wasm 包、当前会话和正文，沿用原生阅读器的正文渲染。Narrata 根据已确认的会话决定当前片段、可用选项和推进结果，当前 SDK 支持按清单拉取所需程序块。
 
 验收：进入作品只取得运行时、清单和当前必要块；正文、局部回应、选择、结局正确；缺块或解析失败可以重试，不能显示成正常结局；刷新仍打开该游戏会话。首发匿名可用浏览器存档，登录读者按[ADR 0021](../adr/0021-server-save-storage.md)只在线，不先承诺登录离线双向同步。
+
+### 章节互动场景
+
+| 接缝 | REZICS 提供 | Narrata 提供 |
+| --- | --- | --- |
+| 阅读器 | 渲染原生正文片段，在锚点处挂载选择器，提供语言、内容授权和会话存取接入 | 当前正文片段与选择，按已恢复的状态判断选项与推进，确认存档后给出新位置 |
+| 版本化 JSON | 文档 Schema、稳定的 `attrs.id`，以及 `extensionBlock` 的 `definition`、`version`、`payload` 和 `fallback` | 选择扩展的载荷 Schema 与校验，解析载荷中的 `ChoicePointId` 并核对当前正文锚点 |
+| 编辑器 | 段落间或章末的插入位置，扩展块的保存、移动和重新打开 | 创建选择点并分配 ID，编辑条件、选项、后果与去向，以及发布前的锚点诊断 |
+
+`narrata-choice` 拟使用通用扩展块。`attrs.id` 是正文中的位置标识，载荷引用的 `ChoicePointId`
+是叙事身份。一个章节可在多个位置放选择器，每个选择点最多一个标记。扩展块的 `version` 用于
+选取载荷解析器，正文修订和程序构件身份按各自契约定位。通用编辑器可保留载荷，普通阅读器可
+显示 `fallback`。选项标签与正文使用同一语言和译本上下文。见
+[REZICS Document](https://github.com/rezics/rezics-next/blob/9f53639b11a88354655cebe7bec8e20e74fba14c/packages/document/README.md)
+与[选择模型](../contracts/choices.md#正文里只有标记)。
+
+1. **读到章末选择。** 读者从互动入口打开章节时加载自己的存档，按已确认的位置和变量恢复。到
+   章末的选择点时，阅读器挂载 Narrata 给出的选项。比如好感度达到门槛后才出现「请船长帮忙」。
+2. **给对话插入选择器。** 作者在两段对话之间插入标记，打开 Narrata 的选择编辑界面设置选项。
+   保存后重新打开，标记仍定位到原选择点。发布检查用本次正文修订核对锚点、顺序和叙事身份。
+3. **章中进入支线再接着读。** 读者在 A 章中选「去船舱」，Narrata 调用引用 B 章正文的子图。
+   子图完成后自动返回，阅读器从 A 章选择点后的片段继续呈现。若读者在支线的选择点保存，刷新
+   后恢复到支线，完成后仍回到 A 的同一接续位置。存档保存调用关系，返回目标由发布构件指定。
+   只读支线可以与 A 的后半段连续呈现，也可在 B 末尾编排「继续」交互，再由读者确认返回。
+
+以上三个场景已在 Narrata 的[互动书参考宿主](#互动书-v1-参考接入)接通。REZICS 的站点注册、
+原生阅读器和编辑器装配及真实联合验收仍待实施。
 
 ### 私人游戏存档与在线确认
 
@@ -102,10 +132,9 @@ REZICS 在解析正文和媒体时执行当前权限与撤回政策；公开作�
 
 ## Gamebook 完整阶段的宿主配合
 
-这些请求对应 Narrata Goal 的 M2，首发接入后继续按实际交付版本验证；仍由 REZICS 实施。
+这些请求对应 Narrata Goal 的 M2，首发接入后按实际交付版本验证。图服务由 Narrata 交付，站点入口与权限上下文由 REZICS 接入。
 
-- **作者图（旧 R9/R10）**：在作者权限下提供图索引、瓦片和标签对象的按需读取，把 Narrata 图组件接入作者界面。对象读取与标题解析沿用发布身份和当前权限，不把作者全图当作读者地图下发。验收懒加载、分层切换和受限访问。
-- **关系投影与读者地图（旧 R13/R1）**：接入已交付的 visits、揭示地图和稀疏关系 SDK，按 ADR 0022 提供经授权的投影装载与有界查询。服务端先验证账号和存档库权限，再用精确 artifact 对应的受信发布、历史祖先对象及迁移描述符核实访问记录；缺失历史保留不完整结果，不用预取集合补全。作者完整查询与读者稀疏查询分别授权，读者地图接口不下发作者全图。具体入口和安装步骤见[地图与关系接入](#地图与关系接入)。宿主原生分区与表布局适配先核对，涉及格式或现行契约改变时先修订 ADR。
+- **图入口（旧 R9/R10/R13/R1）**。REZICS 按需挂载 Narrata 的作者图和读者地图，提供确切发布、当前身份与内容访问上下文。图对象分发、投影装载、受限查询和已揭示地图由 Narrata 服务处理。见[地图与关系接入](#地图与关系接入)。
 - **作品演化（旧 R9/R6/R1）**：保存发布对象集合中的可选演化描述符；受限服务作业可按授权枚举必要存档头并读取对象，调用 Narrata 影响评估后输出脱敏报告，不因此给作者开放读者存档。阅读器承接自动计划、确认、旧版继续与重新开始结果，确认及落盘前保留原进度；不自行推导迁移。
 - **维护与删除（旧 R6）**：接入已交付的受检存档导入导出、有界根/pin 枚举、所选根 CAS 删除、完整性检查和 GC；宿主提供库授权、账号绑定、配额、可信时钟、grace 与作业调度，按[存档维护接入](#存档维护接入)处理清理与失败重试。在线原地浅压缩、影子库路由切换及布局迁移仍推迟。故障重试不跨账号、不复活已删除的库；物理存储继续遵守决定 15，不能把元数据投影当恢复真相。
 - **多译本（旧 R3/R5）**：启用时提供同上下文的正文/标签选择、稳定块对应和缺译回退。大纲和截取绑定当次修订；这不要求为首发先建设完整翻译平台。
@@ -126,6 +155,24 @@ Narrata 负责场景依赖、推进与恢复语义；播放器负责资源准备
 参考：[Ren'Py 渐进下载](https://www.renpy.org/doc/html/web.html#progressive-downloading)、[Monogatari 资源预载](https://monogatari.io/v2/configuration-options/game-configuration/asset-preloading)、[浏览器存储与清除](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)、[Cache API](https://developer.mozilla.org/en-US/docs/Web/API/Cache)。这些是分发经验，不定义 Narrata 格式。
 
 ## Narrata 自己的交付依赖
+
+### 互动书 V1 参考接入
+
+[参考宿主](../../examples/gamebook-web/README.md#互动书参考)使用已交付的运行时和存档协议跑通
+《港灯》。迁移时，REZICS 的 `BookSource` 提供获准的正文修订和原生目录，正文块交给 `DocumentBody`
+渲染。章节适配器以块 ID 建立发布大纲，编辑器通过已注册的块插入命令保持选择点身份。见
+[章节适配器](../../examples/gamebook-web/src/hosted-book/document.ts)和[标记 ADR](../adr/0027-hosted-book-choice-marker.md)。
+
+用 REZICS 的草稿修订及正式发布存储替换参考进程内的容器，保留先编译核验、再登记图、最后切换
+发布的顺序。用真实用户身份解析 `CacheStore` 库与执行身份，由宿主认证端点转发已有的存储批次。
+参考作者端只开放样书的章末选择标记插入，真实编辑器通过既有 Narrata 作者工具保存和校验其它选择配置。
+见[作者发布](../../examples/gamebook-web/scripts/hosted-book-source.ts)和[宿主参考路由](../../examples/gamebook-web/scripts/hosted-book-host.ts)。
+
+图服务接受受检的发布和确认会话派生的地图快照。REZICS 挂载图视图时提供当前访问授权。
+参考流程在读者请求时记录对应游标的地图，记录后的图可独立读取。部署可为图服务配置自己的持久
+目录，扩展关系查询时仍由 Narrata 服务管理存储。见[图服务包](../../packages/narrata/graph-service/README.md)。
+
+### 固定 SDK 交付
 
 宿主要求随固定版本交付物一起核对。当前主线已提供以下通用入口，调用和生命周期见[包说明](../../packages/narrata/web/README.md#authoring-and-publication)：
 
@@ -166,11 +213,15 @@ task vn:verify-installed -- --tarball <fixed-tarball-path> --receipt-label <new-
 
 ### 地图与关系接入
 
-按[包说明](../../packages/narrata/web/README.md#reader-maps-and-relation-hosting)接入，不另建地图协议。宿主在服务端 `loadAuthoring()` 后创建隔离的 evolution 上下文，注册精确构件及历史所需的受信发布；迁移描述符只从受信发布的 evolution 角色登记。恢复已确认 checkpoint 或连接已授权存档库后调用 `visits()`，再生成 `readerMap(publication)` 或 `readerRelations(publication)`。保留祖先和迁移证据以恢复完整地图，结束后释放 visits/关系句柄并关闭上下文。客户端 checkpoint 和 visits 只服务个人剧透保护，不能证明奖励资格、权益或访问权限；结构 first/route 查询也不证明首次阅读或可执行路线。
+Narrata 的选择图服务提供作者图对象和已确认读者地图的独立存储与授权读取。宿主使用 SDK 派生
+地图后提交给图服务。关系表和数据迁移由后续 Narrata 服务扩展提供。见[图服务契约](../contracts/graph-and-analysis.md#选择图服务)
+及 [SDK 地图接口](../../packages/narrata/web/README.md#reader-maps-and-relation-hosting)。
 
-关系库由宿主显式安装 DDL：从 `@rezics/narrata/server` 的 `referenceRelationsSql` URL 读取包内 `dist/server/relations-v1.sql`，再提供 `TransactionalSql` 给 `PostgresRelations`。驱动参数需保留原生 `null` 和 boolean，不转成字符串。SDK 原子装载不可变完整投影，并校验重试及查询回读；宿主分别授权 `load`、有界作者 `query` 和稀疏读者 `readReader`，提供受授权的事务及查询连接。SDK 不自动安装或迁移宿主数据库 schema，也不代替宿主认证。
+REZICS 提供作品和章节标识、当前发布与访问权限，并按需显示 Narrata 的图入口。正文与标签继续经
+REZICS 的内容解析取得。普通阅读器的目录、上下级与前后章沿用书籍发布的编排。
 
-读者点击地图时再懒加载 `@rezics/narrata/reader-map`；需要 React 视图时另加载 `@rezics/narrata/reader-map/react`。用 `OnlineSession.exportConfirmedSave()` 的 artifact/cursor 调用 `readReaderMapResponse(response, identity)` 校验响应，账号、库绑定或已确认 cursor 变化后丢弃旧响应；正文及标签仍由宿主按权限解析。这两个独立入口不引入作者图、编译器或 Wasm。
+联合验收时，用同一本有嵌套目录的书验证普通导航与互动分支。作者图按作者权限提供完整结构，读者
+地图仅呈现已揭示路线。账号、作品发布或已确认游标变化后，图入口按新上下文重新读取。
 
 ### 存档维护接入
 

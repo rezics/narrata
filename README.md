@@ -1,20 +1,17 @@
 # Narrata
 
-**Narrata is a universal narrative engine built in Rust.**
+**Narrata is a Rust engine and toolkit for stateful interactive stories and online narrative games.**
 
-Narrata provides a language-independent runtime and data model for building interactive narratives, dialogue systems, visual novels, quests, cutscenes, branching stories, and other narrative-driven experiences.
+Authors define choices, conditions, variables, and consequences. The runtime advances each player's state
+and records a journey that can be saved, resumed, and revisited. Content providers supply text,
+translations, and media.
 
-At its core, Narrata represents narrative as executable state. Characters, events, conditions, choices, variables, transitions, and world state are modeled explicitly and executed by a deterministic runtime rather than being tied to a specific game engine or programming language.
+The Web SDK supports Gamebooks and visual novels. The first Web integration targets REZICS, which supplies
+books, chapters, and nested tables of contents. Narrata's choice graph service serves author graphs and saved
+reader maps from its own storage.
+[REZICS integration](docs/integrations/rezics.md#地图与关系接入)
 
-The engine is designed to separate narrative logic from presentation and host-engine behavior. The same narrative can therefore be authored once and embedded into different environments, including Unity, Bevy, custom game engines, web applications, and desktop software.
-
-Narrata is implemented in Rust and exposes portable interfaces for languages and runtimes such as C, C++, C#, JavaScript, WebAssembly, and others.
-
-Rather than requiring every project to build its own dialogue system, branching logic, quest state, save-state handling, and narrative execution layer, Narrata aims to provide a shared foundation for interactive storytelling.
-
-Its goal is broader than visual novels. Narrata is designed for any system where narrative emerges from evolving state, events, conditions, choices, and consequences.
-
-**One narrative model. Any engine.**
+Native bindings also support embedding the runtime in game engines and desktop applications.
 
 ## Documentation
 

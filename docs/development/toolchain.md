@@ -15,7 +15,7 @@
 | Rolldown | 1.2.12（与 Vite 的锁定依赖相同） | 按 ESM 模块压缩 authoring/maintenance/server/shared storage JS、authoring 与 raw compatibility Wasm glue、可选地图校验器，保留独立加载边界与包内 URL；既有预算不变 | `packages/narrata/web/package-lock.json` |
 | React | 19.2.8（`@rezics/narrata/react` 的可选 peer，接受 React 18 与 19） | Web 包的 React 阅读器组件、参考阅读器 | `packages/narrata/web/package.json`、`examples/gamebook-web/package.json` |
 | Vitest、fake-indexeddb | 5.0.3、6.2.5 | Web 运行时包装、IndexedDB 存储适配器及旧 TypeScript 协议绑定的单元测试；协议绑定已移除旧 worker-pool 审计阻碍 | `packages/narrata/web/package.json`、`packages/narrata/kernel/js/package.json`、`bindings/typescript/package.json` |
-| PGlite、node-postgres / @types/pg | 0.5.8、8.23.1 / 8.23.1 | PostgreSQL 协议参考宿主的本机 SQL/事务一致性与 CI 双连接测试；仅开发依赖 | `packages/narrata/kernel/js/package-lock.json` |
+| PGlite、node-postgres / @types/pg | 0.5.8、8.23.1 / 8.23.1 | PostgreSQL 协议一致性、CI 双连接与互动书参考宿主的在线会话；仅开发依赖 | `packages/narrata/kernel/js/package-lock.json`、`examples/gamebook-web/package-lock.json` |
 | PostgreSQL | CI 服务镜像 `postgres:18`；本机官方 EDB portable 18.6 | 服务器存档的真实行锁竞争与 REPEATABLE READ 快照检查；本机在 `.temp/postgresql/` 创建临时 cluster，仅监听 loopback，检查后停止，不注册服务 | `.github/workflows/ci.yml`；本机下载来源与校验和在 `.temp/postgresql/download.json` |
 | TypeScript、json-schema-to-typescript、Ajv | 5.9.3、16.0.0、8.x（lock 锁定） | Web 包 JS/声明、Rust BookView / reader-map 类型与 Ajv standalone 独立校验器 | `packages/narrata/web/package-lock.json` |
 | Sigma.js、graphology | 3.0.3、0.26.0（MIT） | 作者图子路径按需加载的 WebGL 绘制与图模型；独立计量，reader 首屏不加载 | `packages/narrata/web/package-lock.json` |
@@ -44,6 +44,9 @@
 | `task bench:g2` | 持久化与内核基准 | 改动存储或快照路径时对比 |
 | `task bench:nodes` | 合成 10 万选择点作品、首屏按块加载、选择耗时与有界缓存分配计数 | 改动节点运行时或程序块加载时对比；结果与边界见[节点规模基准](benchmarks/nodes-scale.md) |
 | `task docs:check` | Markdown 相对链接与标题锚点 | 任何文档改动 |
+| `task check:hosted-book` | 标记兼容、创作发布、PGlite 在线存档、独立图服务和 Chromium 联合旅程 | 改动互动书宿主、适配器或图服务；需空闲 4173 |
+| `task hosted-book:dev` | 启动互动书参考宿主 | 本地检查 `/?hosted-book`；服务器数据在 `.temp/hosted-book-*` |
+| `task choice-graph:build` | 编译选择图服务的 ESM 和类型声明 | 构建 Node/Bun 图服务 |
 | `task test:scripts` | `goalctl` 与文档检查的 Bun 测试 | 改动 `scripts/**` |
 
 Goal worker 通过 `task goal -- slot [--heavy] -- <命令>` 运行检查，以限制并发；完整 gate 与

@@ -12,7 +12,8 @@ Web VN 的 VN0 → VN3 SDK、可恢复播放器、候选准备与参考作者流
 
 ## 当前 Goal
 
-暂无活动 Goal。后续结果由维护者确定。
+暂无活动 Goal。互动书 V1 已完成参考宿主验收，迁移入口和真实站点联调范围见
+[REZICS 集成](docs/integrations/rezics.md#互动书-v1-参考接入)。
 
 ## 接续
 

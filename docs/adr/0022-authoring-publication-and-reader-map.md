@@ -3,6 +3,8 @@
 状态：Accepted（2026-10-05）。依据[决定 2、3、4、5、7、10、12、16、17](../product/decisions.md)，
 补充 [ADR 0013](0013-r2-text-free-node-format.md) 与 [ADR 0016](0016-graph-publication-format.md)。
 本页决定无界面的宿主接口，不决定 REZICS 的编辑器界面。
+关系投影、作者图与读者地图的服务归属由[决定 20](../product/decisions.md#20-选择图服务归-narrata)
+修订，现行宿主接缝见[地图与关系接入](../integrations/rezics.md#地图与关系接入)。
 
 ## 现状与边界
 
@@ -334,7 +336,7 @@ check，整合后 `task check:r1`（含新接口与 tarball 的浏览器 / Node 
 投影参考 DDL 另用真实 PostgreSQL 验证装载、主键冲突、仅插入权限、版本切换与上述规模预算；
 新增检查入口或工具时同步 `docs/development/toolchain.md`，不以内存假表代替数据库约束。
 
-下面是供 manager 合入[REZICS 集成](../integrations/rezics.md)的请求文本，本任务不改该文档：
+以下保留 2026-10-05 的宿主请求，现行能力以[REZICS 集成](../integrations/rezics.md)为准。
 
 - **R4 改写：** 保存 Narrata 草稿 v1：每选择点一记录，另有项目 / 包 / 图 / 节点头与逐 ID 墓碑；
   单记录 ≤1 MiB，载荷不透明，Narrata 提供校验、规范化、组装、铸造与派生索引。用 Content model

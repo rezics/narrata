@@ -1,0 +1,29 @@
+{
+  "version": "rezics-document-v1",
+  "profile": "blocks",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "extensionBlock",
+        "attrs": {
+          "id": "weather-chart",
+          "definition": "weather-chart",
+          "version": "1",
+          "payload": { "choicePointId": "choice-point:4a3f980c6d43498eac798546ae408e5f", "samples": [null, 4, 5] },
+          "fallback": "Water levels are rising."
+        }
+      },
+      {
+        "type": "extensionBlock",
+        "attrs": {
+          "id": "future-decision",
+          "definition": "narrata-choice",
+          "version": "2",
+          "payload": { "choicePointId": "choice-point:4a3f980c6d43498eac798546ae408e5f", "presentation": { "style": "inline" } },
+          "fallback": "An interactive passage is available here."
+        }
+      }
+    ]
+  }
+}

@@ -13,6 +13,20 @@ export default defineConfig({
         void host.handle(request, response).then(handled => { if (!handled) next(); }).catch(next);
       });
     },
+  }, {
+    name: "hosted-book-reference",
+    configureServer(server) {
+      type HostedBookHost = Awaited<ReturnType<typeof import("./scripts/hosted-book-host.ts").createHostedBookHost>>;
+      let hosted: Promise<HostedBookHost> | undefined;
+      server.httpServer?.once("close", () => {
+        void hosted?.then(host => host.close()).catch(error => server.config.logger.error(String(error)));
+      });
+      server.middlewares.use((request, response, next) => {
+        if (!request.url?.startsWith("/hosted-book-api/") && !request.url?.startsWith("/choice-graph/v1/")) return next();
+        hosted ??= import("./scripts/hosted-book-host.ts").then(module => module.createHostedBookHost());
+        void hosted.then(host => host.handle(request, response)).then(handled => { if (!handled) next(); }).catch(next);
+      });
+    },
   }], worker: { format: "es" },
   // The linked package has its own development React. Hooks and React DOM must share
   // the host's instance in production builds as well as the dependency-optimized dev server.

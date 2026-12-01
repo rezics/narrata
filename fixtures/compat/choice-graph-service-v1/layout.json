@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "work_id": "book/来信",
+  "publication_id": "5d73dd02d7060e64723b1af4931b1272bba33a3ee1cda6fab111d29bed6e62e5",
+  "account_id": "account:alice",
+  "session_id": "session:one",
+  "cursor": "commit:aa408d8e72c260514e780440049a20d05400a80a9ac76dcf36213e89f06fda53",
+  "publication": "choice-graph-v1/feab34f29b5722b887319812b1034a0051ef049f368c0e7e1d525f33550aea75/5d73dd02d7060e64723b1af4931b1272bba33a3ee1cda6fab111d29bed6e62e5/publication.json",
+  "graph_index": "choice-graph-v1/feab34f29b5722b887319812b1034a0051ef049f368c0e7e1d525f33550aea75/5d73dd02d7060e64723b1af4931b1272bba33a3ee1cda6fab111d29bed6e62e5/objects/8cdf4d04768673615805bf06420e16d11e836aa7c83852f290d8cf30ae817be7.cbor",
+  "reader_map": "choice-graph-v1/feab34f29b5722b887319812b1034a0051ef049f368c0e7e1d525f33550aea75/5d73dd02d7060e64723b1af4931b1272bba33a3ee1cda6fab111d29bed6e62e5/readers/11fecd16c62db7a54e720a4d0a9315c1a79f501000f65dbdc09b9f6226d4e53d/aa408d8e72c260514e780440049a20d05400a80a9ac76dcf36213e89f06fda53.json",
+  "reader_map_sha256": "f458c4a0d441ec7f976e256691b38f615a762cd2dec8e660f3443aca1c3d0b1f"
+}

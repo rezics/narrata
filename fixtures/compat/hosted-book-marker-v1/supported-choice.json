@@ -1,0 +1,29 @@
+{
+  "version": "rezics-document-v1",
+  "profile": "blocks",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": { "id": "bridge", "lang": "en" },
+        "content": [{ "type": "text", "text": "The bridge creaked." }]
+      },
+      {
+        "type": "extensionBlock",
+        "attrs": {
+          "id": "crossing-decision",
+          "definition": "narrata-choice",
+          "version": "1",
+          "payload": { "choicePointId": "choice-point:4a3f980c6d43498eac798546ae408e5f" },
+          "fallback": "A choice is available here."
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": { "id": "bank" },
+        "content": [{ "type": "text", "text": "Reeds lined the far bank." }]
+      }
+    ]
+  }
+}

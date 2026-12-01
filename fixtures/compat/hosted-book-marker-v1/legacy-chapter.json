@@ -1,0 +1,23 @@
+{
+  "version": "rezics-document-v1",
+  "profile": "blocks",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "heading",
+        "attrs": { "id": "chapter-title", "level": 2 },
+        "content": [{ "type": "text", "text": "The crossing" }]
+      },
+      {
+        "type": "paragraph",
+        "attrs": { "id": "bridge", "lang": "en" },
+        "content": [
+          { "type": "text", "text": "Below the bridge, " },
+          { "type": "text", "text": "water", "marks": [{ "type": "italic" }] },
+          { "type": "text", "text": " ran high." }
+        ]
+      }
+    ]
+  }
+}

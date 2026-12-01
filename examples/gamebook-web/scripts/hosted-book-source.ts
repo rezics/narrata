@@ -1,0 +1,305 @@
+import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
+import type { Authoring, Diagnostic, DraftRecord, OptionSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
+import {
+  chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
+  type ChapterDocument,
+} from "../src/hosted-book/document.ts";
+
+export const hostedBookId = "harbor-lights";
+export const hostedBookProvider = "hosted-book";
+export const hostedBookLanguages = ["en", "zh-Hans"] as const;
+export type HostedBookLanguage = (typeof hostedBookLanguages)[number];
+export type HostedBookChapter = "quay" | "hold";
+type LocalizedText = Readonly<Record<HostedBookLanguage, string>>;
+export type HostedBookDocuments = Readonly<Record<HostedBookLanguage, Readonly<Record<HostedBookChapter, ChapterDocument>>>>;
+export type HostedBookTocEntry =
+  | { readonly kind: "section"; readonly id: string; readonly title: LocalizedText; readonly children: readonly HostedBookTocEntry[] }
+  | { readonly kind: "chapter"; readonly id: HostedBookChapter; readonly title: LocalizedText };
+
+export const hostedBookLabels: Readonly<Record<HostedBookLanguage, Readonly<Record<string, string>>>> = {
+  en: {
+    title: "Harbor Lights",
+    "chapter.quay": "The quay", "chapter.hold": "The cargo hold",
+    "option.visit": "Visit the cargo hold", "option.stay": "Stay on the quay",
+    "option.help": "Help sort the cargo", "option.return": "Return to the quay",
+    "option.vouch": "Ask the keeper to vouch for you", "option.leave": "Take the public ferry",
+    "ending.dock": "A place aboard", "ending.ferry": "The evening ferry",
+  },
+  "zh-Hans": {
+    title: "港灯",
+    "chapter.quay": "码头", "chapter.hold": "货舱",
+    "option.visit": "去货舱看看", "option.stay": "留在码头",
+    "option.help": "帮忙整理货物", "option.return": "回码头",
+    "option.vouch": "请看守为你作保", "option.leave": "坐公共渡船",
+    "ending.dock": "船上有了一个位置", "ending.ferry": "晚班渡船",
+  },
+};
+
+export const hostedBookToc: readonly HostedBookTocEntry[] = [
+  {
+    kind: "section", id: "harbor", title: { en: "At the harbor", "zh-Hans": "港口" }, children: [
+      { kind: "chapter", id: "quay", title: { en: "The quay", "zh-Hans": "码头" } },
+      { kind: "chapter", id: "hold", title: { en: "The cargo hold", "zh-Hans": "货舱" } },
+    ],
+  },
+];
+
+const quayOpening = "quay-opening";
+const quayVisit = "quay-visit";
+const quayRemainder = "quay-remainder";
+const quayFinish = "quay-finish";
+const holdOpening = "hold-opening";
+const holdReturn = "hold-return";
+
+const bodyText: Readonly<Record<HostedBookLanguage, { opening: string; remainder: string; hold: string; marker: string }>> = {
+  en: {
+    opening: "A lamp still burned over the quay. The keeper tilted his head toward the cargo hold.",
+    remainder: "At the far end of the quay, the evening ferry sounded its horn.",
+    hold: "The keeper was sorting crates in the cargo hold. He set aside a wet ledger and made room beside him.",
+    marker: "A choice is available in the interactive edition.",
+  },
+  "zh-Hans": {
+    opening: "码头上还亮着一盏灯。看守朝货舱抬了抬下巴。",
+    remainder: "码头尽头，晚班渡船鸣了一声笛。",
+    hold: "看守正在货舱里整理木箱。他把湿漉漉的账本搁到一边，在身旁让出一个位置。",
+    marker: "这里有一个互动选项。",
+  },
+};
+
+const ref = (key: string) => ({ provider: hostedBookProvider, key });
+const branch = (key: string, target: string): OptionSource => ({ key, label: ref(`option.${key}`), outcome: { kind: "branch", target } });
+const remainderPassage = { title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayRemainder } };
+
+function bookSource() {
+  const manifest: ProjectManifest = {
+    format_version: 2, packages: { harbor: "harbor.json" }, product: {
+      id: hostedBookId, title: ref("title"), entry: { package: "harbor", graph: "journey" }, shared: { trust: false },
+      endings: { dock: { title: ref("ending.dock") }, ferry: { title: ref("ending.ferry") } },
+    },
+  };
+  const pkg: PackageSource = {
+    id: "example.harbor-lights", version: "1.0.0", exports: ["journey"], graphs: {
+      journey: {
+        entry: "quay", shared: { trust: "bool" }, outcomes: ["dock", "ferry"], nodes: {
+          quay: { type_id: "narrata.passage", data: {
+            title: ref("chapter.quay"), body: { unit: ref("quay"), first: quayOpening, last: quayVisit },
+            choice_points: [{ key: "route", placement: quayVisit, options: [branch("visit", "visit"), branch("stay", "remainder")] }],
+          } },
+          visit: { type_id: "narrata.call", data: { target: { kind: "local", graph: "hold" }, on_return: { back: "remainder" } } },
+          remainder: { type_id: "narrata.passage", data: { ...remainderPassage, next: "ferry" } },
+          dock: { type_id: "narrata.return", data: { outcome: "dock" } },
+          ferry: { type_id: "narrata.return", data: { outcome: "ferry" } },
+        },
+      },
+      hold: {
+        entry: "cargo", shared: { trust: "bool" }, outcomes: ["back"], nodes: {
+          cargo: { type_id: "narrata.passage", data: {
+            title: ref("chapter.hold"), body: { unit: ref("hold"), first: holdOpening },
+            choice_points: [{ key: "sorting", placement: holdReturn, options: [
+              { ...branch("help", "back"), effects: [{ target: { scope: "shared", name: "trust" }, value: { kind: "literal", value: true } }] },
+              branch("return", "back"),
+            ] }],
+          } },
+          back: { type_id: "narrata.return", data: { outcome: "back" } },
+        },
+      },
+    },
+  };
+  return { manifest, packages: [["harbor", pkg]] as const };
+}
+
+type ChoiceRecord = Extract<DraftRecord, { kind: "choice_point" }>;
+function choiceRecord(records: readonly DraftRecord[], key: string): ChoiceRecord {
+  for (const record of records) if (record.kind === "choice_point" && record.payload.key === key) return record;
+  throw new Error(`Reference story choice ${key} is missing`);
+}
+
+function choiceId(record: ChoiceRecord): string {
+  if (!record.payload.id) throw new Error(`Reference story choice ${record.payload.key} has no minted identity`);
+  return record.payload.id;
+}
+
+function chapter(content: unknown[]): ChapterDocument {
+  return parseChapterDocument({ version: "rezics-document-v1", profile: "blocks", doc: { type: "doc", content } });
+}
+
+function initialDocuments(records: readonly DraftRecord[]): HostedBookDocuments {
+  const route = choiceId(choiceRecord(records, "route"));
+  const sorting = choiceId(choiceRecord(records, "sorting"));
+  const paragraph = (id: string, prose: string) => ({ type: "paragraph", attrs: { id }, content: [{ type: "text", text: prose }] });
+  function locale(language: HostedBookLanguage) {
+    const copy = bodyText[language];
+    const quay = insertChoiceMarker(chapter([paragraph(quayOpening, copy.opening), paragraph(quayRemainder, copy.remainder)]), {
+      blockId: quayVisit, choicePointId: route, fallback: copy.marker, beforeBlockId: quayRemainder,
+    });
+    const hold = insertChoiceMarker(chapter([paragraph(holdOpening, copy.hold)]), { blockId: holdReturn, choicePointId: sorting, fallback: copy.marker });
+    return { quay, hold };
+  }
+  return { en: locale("en"), "zh-Hans": locale("zh-Hans") };
+}
+
+export interface HostedBookDraft {
+  readonly revision: number;
+  readonly documents: HostedBookDocuments;
+}
+
+export interface HostedBookEdition extends HostedBookDraft {
+  readonly publication: Publication;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface HostedBookAuthoring {
+  draft(): HostedBookDraft;
+  current(): HostedBookEdition;
+  edition(artifactId: string): HostedBookEdition | undefined;
+  insertSelector(input: unknown): HostedBookDraft;
+  publish(input: unknown, beforeSwitch?: (edition: HostedBookEdition) => Promise<void>): Promise<HostedBookEdition>;
+  close(): void;
+}
+
+export class HostedBookAuthoringError extends Error {
+  constructor(readonly status: 400 | 409 | 422, message: string, readonly diagnostics: readonly Diagnostic[] = []) {
+    super(message);
+    this.name = "HostedBookAuthoringError";
+  }
+}
+
+export function hostedBookChapterRevision(revision: number, language: HostedBookLanguage, chapterId: HostedBookChapter): string {
+  return `${hostedBookId}:${revision}:${language}:${chapterId}`;
+}
+
+function outlineFor(draft: HostedBookDraft, language: HostedBookLanguage) {
+  function document(chapterId: HostedBookChapter) {
+    const revision = hostedBookChapterRevision(draft.revision, language, chapterId);
+    return toNativeChapter({ revision, document: draft.documents[language][chapterId] }, revision);
+  }
+  return chapterContentOutline(hostedBookProvider, { quay: document("quay"), hold: document("hold") });
+}
+
+function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedBookDraft, previous?: Publication) {
+  const english = outlineFor(draft, "en");
+  if (JSON.stringify(english) !== JSON.stringify(outlineFor(draft, "zh-Hans"))) {
+    throw new HostedBookAuthoringError(422, "Translations must share the same choice and paragraph anchors");
+  }
+  const drafts = api.createDrafts();
+  try {
+    for (const record of records) drafts.add(record);
+    drafts.addOutline(english);
+    const result = drafts.publish(previous ? { previous } : {});
+    const publication = result.publication;
+    if (!publication || result.report.status !== "switchable") {
+      publication?.free();
+      throw new HostedBookAuthoringError(422, "The book draft did not pass publication checks", result.report.diagnostics);
+    }
+    try {
+      const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics };
+      return { edition, records: result.records.map(record => decodeRecord(record.bytes)) };
+    } catch (error) {
+      publication.free();
+      throw error;
+    }
+  } finally { drafts.free(); }
+}
+
+function request(input: unknown): Record<string, unknown> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) throw new HostedBookAuthoringError(400, "Invalid authoring request");
+  return Object.fromEntries(Object.entries(input));
+}
+
+function checkedRevision(value: unknown, actual: number): void {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) throw new HostedBookAuthoringError(400, "Invalid draft revision");
+  if (value !== actual) throw new HostedBookAuthoringError(409, "The draft changed. Reload before editing or publishing.");
+}
+
+function checkedRecord(api: Authoring, record: DraftRecord): DraftRecord {
+  const result = api.validateRecord(record);
+  if (!result.record || !result.complete) throw new HostedBookAuthoringError(422, "Invalid chapter-end choice", result.diagnostics);
+  return decodeRecord(result.record.bytes);
+}
+
+/** The reference host supplies access control, transport and graph registration around this flow. */
+export async function createHostedBookAuthoring(): Promise<HostedBookAuthoring> {
+  const api = await loadAuthoring();
+  const source = bookSource();
+  const minter = api.createMinter();
+  const initial = (() => {
+    try {
+      const filled = minter.fill(source.manifest, source.packages);
+      if (!filled.complete) throw new HostedBookAuthoringError(422, "Could not allocate reference story identities", filled.diagnostics);
+      const records = filled.records.map(record => decodeRecord(record.bytes));
+      return compile(api, records, { revision: 1, documents: initialDocuments(records) });
+    } catch (error) { minter.free(); throw error; }
+  })();
+  let current = initial.edition;
+  let records = initial.records;
+  let draft: HostedBookDraft = { revision: current.revision, documents: current.documents };
+  const editions = new Map([[current.publication.artifactId, current]]);
+  let closed = false;
+
+  function checkOpen() { if (closed) throw new Error("Hosted book authoring has closed"); }
+
+  return {
+    draft: () => structuredClone(draft),
+    current: () => current,
+    edition: artifactId => editions.get(artifactId),
+    insertSelector(input) {
+      checkOpen();
+      const edit = request(input);
+      checkedRevision(edit.expectedRevision, draft.revision);
+      if (edit.afterBlockId !== quayRemainder) throw new HostedBookAuthoringError(400, "This selector belongs after the last paragraph of The quay");
+      const remainder = records.find(record => record.kind === "node" && record.key === "remainder");
+      if (remainder?.kind !== "node" || !remainder.payload.id) throw new Error("The reference story is missing its chapter-end passage");
+      if (remainder.choice_order?.length) throw new HostedBookAuthoringError(409, "This chapter already has its final choice");
+      const minted = minter.mint({ choicePoints: 1, options: 2 });
+      const [pointId] = minted.choice_points;
+      const [vouchId, leaveId] = minted.options;
+      if (!pointId || !vouchId || !leaveId) throw new Error("The authoring SDK omitted a requested chapter-end identity");
+      const finish = checkedRecord(api, {
+        format_version: remainder.format_version, kind: "choice_point", package: remainder.package, graph: remainder.graph, node: remainder.payload.id,
+        payload: { id: pointId, key: "finish", placement: quayFinish, options: [
+          { ...branch("vouch", "dock"), id: vouchId, visible_if: { kind: "read", scope: "shared", name: "trust" } },
+          { ...branch("leave", "ferry"), id: leaveId },
+        ] },
+      });
+      const passage = checkedRecord(api, {
+        ...remainder, choice_order: [pointId], payload: { ...remainder.payload, data: { ...remainderPassage, choice_points: [] } },
+      });
+      const locale = (language: HostedBookLanguage) => {
+        const currentLocale = draft.documents[language];
+        const quay = insertChoiceMarker(currentLocale.quay, { blockId: quayFinish, choicePointId: pointId, fallback: bodyText[language].marker });
+        return { ...currentLocale, quay };
+      };
+      const documents = { en: locale("en"), "zh-Hans": locale("zh-Hans") };
+      records = [...records.map(record => record === remainder ? passage : record), finish];
+      draft = { revision: draft.revision + 1, documents };
+      return structuredClone(draft);
+    },
+    async publish(input, beforeSwitch) {
+      checkOpen();
+      const publishRequest = request(input);
+      checkedRevision(publishRequest.expectedRevision, draft.revision);
+      if (current.revision === draft.revision) return current;
+      const previous = current;
+      const pendingDraft = draft;
+      const candidate = compile(api, records, pendingDraft, previous.publication);
+      let switched = false;
+      try {
+        await beforeSwitch?.(candidate.edition);
+        checkOpen();
+        if (draft !== pendingDraft || current !== previous) throw new HostedBookAuthoringError(409, "The book changed before publication could switch");
+        records = candidate.records;
+        current = candidate.edition;
+        editions.set(current.publication.artifactId, current);
+        switched = true;
+        return current;
+      } finally { if (!switched) candidate.edition.publication.free(); }
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      minter.free();
+      for (const edition of editions.values()) edition.publication.free();
+      editions.clear();
+    },
+  };
+}

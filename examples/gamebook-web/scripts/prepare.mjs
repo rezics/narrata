@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, copyFileSync } from "node:fs";
+import { mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,6 +7,9 @@ const here = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(here, "../..");
 const cargo = (...args) => execFileSync("cargo", args, { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: resolve(root, "target") } });
 execFileSync("task", ["web:build"], { cwd: root, stdio: "inherit" });
+if (!existsSync(resolve(root, "packages/narrata/graph-service/node_modules/@rezics/narrata/package.json"))) {
+  execFileSync("task", ["choice-graph:install"], { cwd: root, stdio: "inherit" });
+}
 // The committed pack must match its sources and lock; the reader bundles a copy of it and of
 // the work's content pack.
 const outline = ".temp/gamebook-demo.outline.json";

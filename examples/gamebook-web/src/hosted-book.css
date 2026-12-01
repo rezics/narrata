@@ -1,0 +1,41 @@
+.hosted-book {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.hosted-book-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid #a7a09a;
+  margin-bottom: 1.5rem;
+}
+
+.hosted-book-header h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 500;
+  margin: 0 0 0.75rem;
+}
+
+.hosted-book-header select { margin-inline-start: 0.5rem; }
+.hosted-book-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); }
+.hosted-book-sidebar nav ul { padding-inline-start: 1rem; }
+.hosted-book-sidebar nav p { margin-block: 0.5rem; }
+.hosted-book-sidebar button { margin-block-end: 0.5rem; text-align: start; }
+.hosted-book-sidebar button[aria-current] { text-decoration: underline; }
+.hosted-book-panel { min-width: 0; max-width: 66ch; line-height: 1.65; }
+.hosted-book-panel h2 { font-family: Georgia, "Times New Roman", serif; }
+.hosted-book-panel fieldset { display: grid; gap: 0.5rem; margin-block: 1rem; }
+.hosted-book-panel .narrata-reader__productTitle { display: none; }
+.hosted-book-panel .narrata-reader__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-block-end: 0.75rem; }
+.hosted-book-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.hosted-book-marker { border-inline-start: 3px solid #39736a; padding-inline-start: 0.75rem; }
+.hosted-book-graph { position: relative; min-height: 22rem; margin-block: 1rem; background: #fff; color: #223; }
+
+@media (max-width: 700px) {
+  .hosted-book-layout { grid-template-columns: minmax(0, 1fr); }
+}

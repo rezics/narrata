@@ -16,10 +16,10 @@
 
 ## 正文里只有标记
 
-内容单元是扁平的块序列，不嵌套选择树。内容方可以在正文中放一个只记录 `ChoicePointId` 的
-标记块（REZICS 的 `narrata-choice` 块，本地内容包的 `{ id, choice_point }` 块），用于编辑器
-渲染和不支持 Narrata 的读者显示占位；翻译时原样复制。没有标记块时，Narrata 按 `placement`
-锚点定位；大纲校验见[测试](../../packages/narrata/nodes/crates/narrata-nodes/tests/outline.rs)。
+一个内容单元是扁平的块序列，可以承载多个选择点。每个选择点可用一个只记录 `ChoicePointId` 的
+标记块。编辑器用它定位选择，译文保留对应的标记。没有标记块时，Narrata 按 `placement` 锚点
+定位。见[大纲测试](../../packages/narrata/nodes/crates/narrata-nodes/tests/outline.rs)和
+[REZICS 章节互动场景](../integrations/rezics.md#章节互动场景)。
 
 ## 身份与生命周期
 

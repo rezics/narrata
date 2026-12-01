@@ -32,8 +32,8 @@
 
 ## 集成
 
-- [REZICS](integrations/rezics.md)：分层与归属、引用形状、`narrata-choice` 标记块、对 REZICS
-  的能力请求 R1–R11。
+- [REZICS](integrations/rezics.md) 说明普通章节和互动会话的接缝。迁移代码与启动方式见
+  [互动书 V1 参考接入](integrations/rezics.md#互动书-v1-参考接入)。
 
 ## ADR
 
@@ -51,6 +51,8 @@
 - [0010：Nickel adapter not published](adr/0010-nickel-adapter-not-published.md)
 - [0011：R1 节点组合与 Gamebook 会话](adr/0011-r1-node-composition.md)
 - [0012：窄存储后端契约](adr/0012-narrow-storage-backend-contract.md)
+- [0026：独立选择图服务与存储 v1](adr/0026-choice-graph-service.md)
+- [0027：章节中的版本化选择标记](adr/0027-hosted-book-choice-marker.md)
 
 ## 研究
 
