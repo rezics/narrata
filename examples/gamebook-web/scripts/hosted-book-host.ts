@@ -11,7 +11,7 @@ import { ReferenceGraphStore } from "../../../services/choice-graph/src/files.ts
 import { hostedBookChapterIdPattern, hostedBookProvider, optionLabelPrefix } from "../src/hosted-book/catalogue.ts";
 import {
   createHostedBookAuthoring, hostedBookChapterRevision, hostedBookId, hostedBookLanguages,
-  HostedBookAuthoringError, type HostedBookEdition, type HostedBookLanguage,
+  HostedBookAuthoringError, type HostedBookDraft, type HostedBookEdition, type HostedBookLanguage,
 } from "./hosted-book-source.ts";
 import { openHostedBookStorage } from "./hosted-book-storage.ts";
 
@@ -118,6 +118,14 @@ function identity(edition: HostedBookEdition) {
 function snapshot(edition: HostedBookEdition, locale: HostedBookLanguage, id: string) {
   const document = edition.documents[locale][id];
   return document ? { document, revision: hostedBookChapterRevision(edition.revision, locale, id) } : undefined;
+}
+
+function draftSnapshot(draft: HostedBookDraft, chapter: "quay" | null) {
+  if (chapter === null) return draft;
+  return { revision: draft.revision, documents: {
+    en: { quay: draft.documents.en.quay },
+    "zh-Hans": { quay: draft.documents["zh-Hans"].quay },
+  } };
 }
 
 function content(edition: HostedBookEdition, request: z.infer<typeof contentRequest>) {
@@ -243,8 +251,12 @@ export async function createHostedBookHost(chapters?: number) {
     if (!session) throw new RequestError(401, "Open a hosted book session first");
     if (route === "draft" || route === "insert" || route === "publish") {
       if (!session.author) throw new RequestError(403, "The hosted book author role is required");
-      if (request.method === "GET" && route === "draft") return json(response, 200, author.draft());
-      if (request.method === "POST" && route === "insert") return json(response, 200, author.insertSelector(await jsonBody(request)));
+      const chapter = url.searchParams.get("chapter");
+      if (chapter !== null && chapter !== "quay") throw new RequestError(400, "Only the quay chapter is editable in this demo");
+      if (request.method === "GET" && route === "draft") return json(response, 200, draftSnapshot(author.draft(), chapter));
+      if (request.method === "POST" && route === "insert") {
+        return json(response, 200, draftSnapshot(author.insertSelector(await jsonBody(request)), chapter));
+      }
       if (request.method === "POST" && route === "publish") {
         const published = await author.publish(await jsonBody(request), ({ publication }) => graph.publish(hostedBookId, publication));
         return json(response, 200, identity(published));

@@ -21,7 +21,11 @@ test("generates 1000 bilingual chapters and plays across a district", async ({ p
   await expect(page.getByText("到了巡检点 0992，你翻开巡检簿。", { exact: false })).toBeVisible();
   await page.getByLabel("Text language").selectOption("en");
 
+  const draftResponse = page.waitForResponse(response => response.url().includes("/hosted-book-api/draft"));
   await page.getByRole("button", { name: "Edit chapter" }).click();
+  const { documents } = await (await draftResponse).json();
+  expect(Object.keys(documents.en)).toEqual(["quay"]);
+  expect(Object.keys(documents["zh-Hans"])).toEqual(["quay"]);
   await page.getByRole("button", { name: "Show author graph" }).click();
   const authorGraph = page.getByRole("region", { name: "Author choice graph" });
   await expect(authorGraph.locator('[data-graph-ready="yes"]')).toBeVisible({ timeout: 30_000 });

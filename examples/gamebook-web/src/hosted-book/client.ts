@@ -6,7 +6,7 @@ import type { ReaderMapLabels } from "@rezics/narrata/reader-map/react";
 import { createNativeContentAdapter, type NativeContentResult } from "@rezics/narrata/content/native";
 import { z } from "zod";
 import type { HostedBookTocEntry } from "../../scripts/hosted-book-source.ts";
-import { hostedBookChapterIdPattern, hostedBookChapterIds, hostedBookProvider, optionLabelPrefix } from "./catalogue.ts";
+import { hostedBookChapterIdPattern, hostedBookProvider, optionLabelPrefix } from "./catalogue.ts";
 import { parseChapterDocument, toNativeChapter, type ChapterBlock } from "./document.ts";
 
 export const language = z.enum(["en", "zh-Hans"]);
@@ -34,12 +34,12 @@ function tocEntry(level: number): z.ZodType<HostedBookTocEntry> {
 const catalogue = edition.extend({ toc: z.array(tocEntry(6)).max(32), languages: z.array(language).max(2) });
 const document = z.unknown().transform(parseChapterDocument);
 const snapshot = z.object({ revision: z.string().min(1), document });
-const chapters = z.record(chapterId, document).refine(items => hostedBookChapterIds.every(id => Object.hasOwn(items, id)));
+const editedChapter = z.object({ quay: document });
 const draft = z.object({
   revision: z.number().int().nonnegative(),
   documents: z.object({
-    en: chapters,
-    "zh-Hans": chapters,
+    en: editedChapter,
+    "zh-Hans": editedChapter,
   }),
 });
 const resolvedContent = z.array(z.discriminatedUnion("status", [
@@ -92,9 +92,9 @@ export const loadCatalogue = () => json(catalogue, api + "catalogue");
 export const openAccount = () => json(account, api + "session", { method: "POST" });
 export const loadChapter = (id: ChapterId, lang: Language, artifact: string) =>
   json(snapshot, api + "chapter?" + new URLSearchParams({ id, language: lang, artifact }));
-export const loadDraft = () => json(draft, api + "draft");
+export const loadDraft = () => json(draft, api + "draft?chapter=quay");
 export const insertSelector = (expectedRevision: number) =>
-  json(draft, api + "insert", post({ expectedRevision, afterBlockId: "quay-remainder" }));
+  json(draft, api + "insert?chapter=quay", post({ expectedRevision, afterBlockId: "quay-remainder" }));
 export const publish = (expectedRevision: number) => json(edition, api + "publish", post({ expectedRevision }));
 export const captureMap = (artifactId: string, cursor: string) => json(edition, api + "map", post({ artifactId, cursor }));
 export const graphPath = (workId: string, publicationId: string, ...parts: string[]) =>
