@@ -10,8 +10,6 @@ is not available in a browser build.
 
 Build the binding and run its native conformance trace from the repository root:
 
-```powershell
-cargo build -p narrata-ffi
-$env:PATH = "$(Resolve-Path target/debug);$env:PATH"
-dotnet run --project bindings/dotnet/Narrata.Conformance/Narrata.Conformance.csproj --configuration Release -- fixtures/compat/stage6-v0/program-v1.hex
+```text
+task check:dotnet
 ```

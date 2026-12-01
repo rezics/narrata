@@ -1,7 +1,6 @@
 // Goal worker-process control for Narrata: exclusive claims, dispatch, waits, check slots, scope, merge and archive.
-// Ported from REZICS's goalctl for a Windows host without Docker. The manager is the only caller of the
-// state-changing commands; docs/goals/README.md describes the practice around them.
-import { dlopen, FFIType, ptr } from 'bun:ffi';
+// The manager is the only caller of the state-changing commands. See docs/goals/README.md.
+import { dlopen, FFIType, ptr, type Pointer } from 'bun:ffi';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync,
@@ -126,7 +125,7 @@ export function launchCommand(options: { id: string; effort: string; session: st
   }
   const all = [...prefix, ...args];
   const length = [program!, ...all].reduce((sum, arg) => sum + arg.length + 3, 0);
-  if (length > COMMAND_LINE_LIMIT) {
+  if (process.platform === 'win32' && length > COMMAND_LINE_LIMIT) {
     throw new Error(`${engine} command line is ${length} characters, past the Windows limit; shorten the message`);
   }
   return [program!, all];
@@ -456,13 +455,12 @@ export function ownerRefusal(task: Pick<Task, 'id' | 'goal'>, caller = process.e
     ? `${task.id} belongs to Goal ${task.goal}; ask its manager (GOAL_ID is ${caller})` : undefined;
 }
 
-/** Commands heavy enough that the host runs one at a time: the PowerShell gates and benchmarks (directly or as
- * `task check:*` / `task bench:*`), browser suites (Playwright uses the fixed port 4173 and reuses a server already
+/** Commands heavy enough that the host runs one at a time: `task check:*` / `task bench:*`, browser suites (Playwright
+ * uses the fixed port 4173 and reuses a server already
  * listening there, so two runs would test each other's build) and cargo builds of the whole workspace.
  * `slot --heavy` marks any other command. */
 export function isHeavyCommand(command: readonly string[]): boolean {
   const words = command.map(word => word.replaceAll('\\', '/').toLowerCase());
-  if (words.some(word => /(?:^|\/)(?:check|benchmark)-[\w-]+\.ps1$/.test(word))) return true;
   const task = words.findIndex(word => /(?:^|\/)task(?:\.exe)?$/.test(word));
   if (task >= 0 && words.slice(task + 1).some(word => /^(?:check|bench):/.test(word))) return true;
   if (words.some(word => word.includes('playwright') || word === 'test:e2e')) return true;
@@ -661,9 +659,11 @@ function uncommittedWorkerDocs(goal: string): string[] {
 // with the one recorded at spawn, and termination kills the process tree with taskkill.
 
 interface Kernel32 {
-  OpenProcess(access: number, inherit: number, pid: number): unknown;
+  OpenProcess(access: number, inherit: number, pid: number): Pointer | null;
   GetExitCodeProcess(handle: unknown, code: unknown): number;
   GetProcessTimes(handle: unknown, created: unknown, exited: unknown, kernel: unknown, user: unknown): number;
+  K32EnumProcesses(ids: unknown, bytes: number, used: unknown): number;
+  QueryFullProcessImageNameW(handle: unknown, flags: number, buffer: unknown, size: unknown): number;
   CloseHandle(handle: unknown): number;
 }
 let kernel32: Kernel32 | null | undefined;
@@ -676,6 +676,8 @@ function kernel(): Kernel32 | null {
       OpenProcess: { args: [FFIType.u32, FFIType.i32, FFIType.u32], returns: FFIType.ptr },
       GetExitCodeProcess: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
       GetProcessTimes: { args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
+      K32EnumProcesses: { args: [FFIType.ptr, FFIType.u32, FFIType.ptr], returns: FFIType.i32 },
+      QueryFullProcessImageNameW: { args: [FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },
       CloseHandle: { args: [FFIType.ptr], returns: FFIType.i32 },
     }).symbols as unknown as Kernel32;
   } catch {
@@ -689,7 +691,7 @@ const STILL_ACTIVE = 259;
 
 export interface ProcessInfo { alive: boolean; mark?: number }
 
-/** Whether a process runs, and its start mark: creation time in ms on Windows, start ticks from /proc on Linux. */
+/** Whether a process runs, and its start mark from the host's process table. */
 export function processInfo(pid: number): ProcessInfo {
   if (!Number.isInteger(pid) || pid <= 0) return { alive: false };
   const k = kernel();
@@ -712,12 +714,22 @@ export function processInfo(pid: number): ProcessInfo {
   } catch (error) {
     return { alive: (error as NodeJS.ErrnoException).code === 'EPERM' };
   }
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-    return { alive: true, mark: Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]) };
-  } catch {
-    return { alive: true };
+  if (process.platform === 'linux') {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      return fields[0] === 'Z' ? { alive: false } : { alive: true, mark: Number(fields[19]) };
+    } catch { /* exited or unavailable */ }
+  } else if (process.platform === 'darwin') {
+    const { status, stdout } = spawnSync('ps', ['-p', String(pid), '-o', 'stat=,lstart='],
+      { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+    if (status === 1) return { alive: false };
+    const fields = /^(\S+)\s+(.+)$/.exec(stdout?.trim() ?? '');
+    if (fields?.[1]?.startsWith('Z')) return { alive: false };
+    const mark = Date.parse(fields?.[2] ?? '');
+    if (Number.isFinite(mark)) return { alive: true, mark };
   }
+  return { alive: true };
 }
 
 /** The process with this PID is the one whose start mark was recorded (or no mark could be read). */
@@ -728,11 +740,25 @@ export function sameProcess(pid: number, mark?: number): boolean {
 
 /** Terminates a process and its descendants. */
 export function killTree(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 0) return;
   if (process.platform === 'win32') {
     spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, encoding: 'utf8' });
     return;
   }
-  try { process.kill(-pid, 'SIGTERM'); } catch { try { process.kill(pid, 'SIGTERM'); } catch { /* gone */ } }
+  const { stdout } = spawnSync('ps', ['-ax', '-o', 'pid=,ppid='], { encoding: 'utf8' });
+  const children = new Map<number, number[]>();
+  for (const line of stdout?.trim().split('\n') ?? []) {
+    if (!line.trim()) continue;
+    const [child, parent] = line.trim().split(/\s+/).map(Number) as [number, number];
+    const siblings = children.get(parent) ?? [];
+    siblings.push(child);
+    children.set(parent, siblings);
+  }
+  const tree = [pid];
+  for (const member of tree) tree.push(...(children.get(member) ?? []));
+  for (const member of tree.reverse()) {
+    try { process.kill(member, 'SIGTERM'); } catch { /* gone */ }
+  }
 }
 
 /** Kills the tree and waits until the process is gone; true when it is. */
@@ -761,33 +787,77 @@ export function worktreeProcessPattern(worktree: string): string {
   return `(?:${[...forms].map(escapeRegex).join('|')})(?:[\\\\/"'\\s]|$)`;
 }
 
-const powershell = (): string => (Bun.which('pwsh') ? 'pwsh' : 'powershell');
+function windowsWorktreeProcesses(pattern: RegExp, skip: Set<number>): number[] {
+  const k = kernel();
+  if (!k) return [];
+  const ntdll = dlopen('ntdll.dll', {
+    NtQueryInformationProcess: { args: [FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr], returns: FFIType.i32 },
+  });
+  try {
+    let ids = new Uint32Array(1024);
+    const used = new Uint32Array(1);
+    while (k.K32EnumProcesses(ptr(ids), ids.byteLength, ptr(used))) {
+      if (used[0]! < ids.byteLength) break;
+      ids = new Uint32Array(ids.length * 2);
+      used[0] = 0;
+    }
+    const victims: number[] = [];
+    const image = new Uint16Array(32_768);
+    const imageLength = new Uint32Array(1);
+    const commandLine = Buffer.alloc(16 + 32_768 * 2);
+    const address = ptr(commandLine);
+    const PROCESS_COMMAND_LINE_INFORMATION = 60;
+    for (const pid of ids.subarray(0, used[0]! / Uint32Array.BYTES_PER_ELEMENT)) {
+      if (!pid || skip.has(pid)) continue;
+      const handle = k.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+      if (!handle) continue;
+      try {
+        imageLength[0] = image.length;
+        if (k.QueryFullProcessImageNameW(handle, 0, ptr(image), ptr(imageLength))
+            && pattern.test(Buffer.from(image.buffer, 0, imageLength[0]! * 2).toString('utf16le'))) {
+          victims.push(pid);
+          continue;
+        }
+        if (ntdll.symbols.NtQueryInformationProcess(handle, PROCESS_COMMAND_LINE_INFORMATION,
+          address, commandLine.length, null) !== 0) continue;
+        // The native UNICODE_STRING contains a byte length and a pointer into the returned buffer.
+        const length = commandLine.readUInt16LE(0);
+        const start = Number(commandLine.readBigUInt64LE(8)) - Number(address);
+        if (start >= 16 && start + length <= commandLine.length
+            && pattern.test(commandLine.toString('utf16le', start, start + length))) victims.push(pid);
+      } finally {
+        k.CloseHandle(handle);
+      }
+    }
+    return victims;
+  } finally {
+    ntdll.close();
+  }
+}
 
 /** Worker-started servers, browsers and test binaries can outlive the worker's tree (taskkill /T misses descendants
  * whose parent already exited) and hold files that block removing the worktree. Kills every process whose executable
  * or command line lies in the worktree. Returns the PIDs it killed. */
 export function killWorktreeProcesses(worktree: string): number[] {
   const skip = new Set([process.pid, process.ppid]);
-  let victims: number[] = [];
+  const pattern = new RegExp(worktreeProcessPattern(worktree), process.platform === 'win32' ? 'i' : '');
   if (process.platform === 'win32') {
-    const script = '$p = $env:GOAL_SWEEP_PATTERN; Get-CimInstance Win32_Process | Where-Object {'
-      + ' ($_.CommandLine -and $_.CommandLine -match $p) -or ($_.ExecutablePath -and $_.ExecutablePath -match $p)'
-      + ' } | ForEach-Object { $_.ProcessId }';
-    const listed = spawnSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8',
-      windowsHide: true, timeout: 60_000, env: { ...process.env, GOAL_SWEEP_PATTERN: worktreeProcessPattern(worktree) } });
-    victims = (listed.stdout ?? '').split(/\r?\n/).map(Number).filter(pid => Number.isInteger(pid) && pid > 0 && !skip.has(pid));
+    const victims = windowsWorktreeProcesses(pattern, skip);
     for (const pid of victims) killTree(pid);
     return victims;
   }
-  if (!existsSync('/proc')) return [];
-  const prefix = worktree.endsWith('/') ? worktree : `${worktree}/`;
-  for (const entry of readdirSync('/proc')) {
-    const pid = Number(entry);
-    if (!Number.isInteger(pid) || skip.has(pid)) continue;
-    try {
-      const cwd = readlinkSync(`/proc/${pid}/cwd`);
-      if (cwd === worktree || cwd.startsWith(prefix)) victims.push(pid);
-    } catch { /* exited or not ours */ }
+  const victims: number[] = [];
+  const { stdout } = spawnSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' });
+  for (const line of stdout?.split('\n') ?? []) {
+    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    if (skip.has(pid)) continue;
+    let cwd: string | undefined;
+    if (process.platform === 'linux') {
+      try { cwd = readlinkSync(`/proc/${pid}/cwd`); } catch { /* exited or unavailable */ }
+    }
+    if (cwd === worktree || cwd?.startsWith(`${worktree}/`) || pattern.test(match[2]!)) victims.push(pid);
   }
   for (const pid of victims) { try { process.kill(pid, 'SIGTERM'); } catch { /* gone */ } }
   return victims;
@@ -1788,7 +1858,6 @@ function usageReport(ids: string[]): Record<string, unknown> {
  * exits, also when it crashes. */
 async function withSlot(command: string[], heavy: boolean): Promise<number> {
   if (!command.length) throw new Error('slot needs a command: slot [--heavy] -- <command>');
-  if (/\.ps1$/i.test(command[0]!)) command = [powershell(), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ...command];
   heavy ||= isHeavyCommand(command);
   const nested = process.env.GOAL_IN_SLOT === '1';
   const info = { goal: process.env.GOAL_ID ?? process.env.GOAL_TASK_ID, command: command.join(' ') };

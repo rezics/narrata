@@ -9,17 +9,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.0
-      - run: bun scripts/docs/check.ts
-      # goalctl drives worker processes on the Windows host that runs the Goals.
-      - if: matrix.os == 'windows-latest'
-        run: bun test scripts
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.52.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: task docs:check
+      - run: task test:scripts
   gamebook-r1:
     strategy:
       fail-fast: false
@@ -107,31 +109,18 @@ jobs:
         with:
           toolchain: 1.98.0
           components: rustfmt, clippy
-          targets: wasm32-wasip1
-      - run: cargo fmt --check
-      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      - run: cargo test --workspace
-      - run: cargo test --workspace --doc
-      - run: cargo test --release -p narrata-testkit --test golden_codec --test fixtures
-      - run: cargo test --release -p narrata-store --test golden --test negative_bundle
-      - run: cargo test --release -p narrata-core --test effects
-      - run: cargo test --release -p narrata-store --test effects --test federated --test model
-      - run: cargo test --release -p narrata-store-sqlite --test sqlite
-      - run: cargo check -p narrata-core --target wasm32-wasip1
-      - run: cargo check -p narrata-testkit --bin narrata-conformance --target wasm32-wasip1
-      - run: cargo check -p narrata-store --target wasm32-wasip1
-      - if: matrix.os == 'ubuntu-latest'
-        uses: bytecodealliance/actions/wasmtime/setup@v1
-      - if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          cargo run --quiet -p narrata-testkit --bin narrata-conformance > native.manifest
-          cargo build --quiet -p narrata-testkit --bin narrata-conformance --target wasm32-wasip1
-          wasmtime target/wasm32-wasip1/debug/narrata-conformance.wasm > wasm.manifest
-          diff -u native.manifest wasm.manifest
+          targets: wasm32-wasip1, wasm32-unknown-unknown
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.52.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+      - run: task check:g3
+      - run: task check:wasi-conformance
       - if: matrix.os == 'ubuntu-latest'
         uses: taiki-e/install-action@cargo-deny
       - if: matrix.os == 'ubuntu-latest'
         run: cargo deny check
-      - if: matrix.os == 'ubuntu-latest'
-        run: cargo check --manifest-path fuzz/Cargo.toml

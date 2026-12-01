@@ -3,22 +3,106 @@ version: '3'
 tasks:
   check:g1:
     desc: Stage 1 gate (fmt, clippy, workspace tests)
-    cmds: [pwsh -NoProfile -File scripts/check-g1.ps1]
+    cmds:
+      - cargo fmt --check
+      - cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - cargo test --workspace
+      - cargo test --workspace --doc
+      - cargo test --release -p narrata-testkit --test golden_codec --test fixtures
+      - cargo check -p narrata-core --target wasm32-wasip1
+      - cargo check -p narrata-testkit --bin narrata-conformance --target wasm32-wasip1
+      - cargo check --manifest-path fuzz/Cargo.toml
+      - |
+        if command -v cargo-deny >/dev/null 2>&1; then
+          cargo deny check
+        else
+          echo "cargo-deny is not installed; CI still enforces cargo deny check."
+        fi
   check:g2:
     desc: Stage 2 gate (g1 plus persistence)
-    cmds: [pwsh -NoProfile -File scripts/check-g2.ps1]
+    cmds:
+      - task: check:g1
+      - cargo test -p narrata-history -p narrata-store -p narrata-store-sqlite --all-targets
+      - cargo test -p narrata-storage-host --all-targets --all-features
+      - cargo test --release -p narrata-store --test golden --test negative_bundle
+      - cargo check --manifest-path fuzz/Cargo.toml --bin decode_bundles
+      - cargo check -p narrata-storage -p narrata-history -p narrata-storage-host -p narrata-storage-browser-counter --target wasm32-unknown-unknown
   check:g3:
     desc: Stage 3 gate (g2 plus effects)
-    cmds: [pwsh -NoProfile -File scripts/check-g3.ps1]
+    cmds:
+      - task: check:g2
+      - cargo test --release -p narrata-core --test effects
+      - cargo test --release -p narrata-store --test effects --test federated --test model
+      - cargo test --release -p narrata-store-sqlite --test sqlite
+      - cargo check --manifest-path fuzz/Cargo.toml --bin decode_stage3_objects
   check:g4:
     desc: Stage 4 gate (g3 plus statecharts)
-    cmds: [pwsh -NoProfile -File scripts/check-g4.ps1]
+    cmds:
+      - task: check:g3
+      - cargo test --release -p narrata-testkit --test statecharts --test statechart_properties --test golden_codec
+      - cargo test --release -p narrata-store --test statecharts
+      - cargo test --release -p narrata-store-sqlite --test sqlite statechart_invocation_and_pending_effect_restore_after_reopen
+      - cargo check --manifest-path fuzz/Cargo.toml --bin decode_stage4_objects
   check:g5:
     desc: Stage 5 gate (g4 plus migrations and protocol)
-    cmds: [pwsh -NoProfile -File scripts/check-g5.ps1]
+    cmds:
+      - task: check:g4
+      - cargo test --release -p narrata-core --test authoring --test versioning
+      - cargo test --release -p narrata-store --test compatibility --test migrations --test debugger
+      - cargo test --release -p narrata-protocol --test conformance
+      - cargo test --release -p narrata-ffi
+      - cargo test --release -p narrata-wasm --test hash_conformance
+      - cargo check --manifest-path fuzz/Cargo.toml --bin decode_stage5_protocol
+      - cargo check -p narrata-wasm --target wasm32-unknown-unknown
+      - task: check:dotnet
+      - task: check:typescript-binding
+      - git diff --exit-code -- bindings/typescript/src/generated/narrata_pb.ts
+      - bun scripts/checks.ts unity
+  check:dotnet:
+    desc: Build the native binding and run its .NET conformance trace
+    cmds: [bun scripts/checks.ts dotnet]
+  check:typescript-binding:
+    desc: Regenerate the earlier TypeScript binding and run its tests
+    dir: bindings/typescript
+    cmds:
+      - npm ci
+      - npm audit --audit-level=high
+      - npm run generate:protocol
+      - npm run build
+      - npm test
+  check:wasi-conformance:
+    desc: Compare the native and Wasmtime conformance manifests
+    cmds:
+      - cargo check -p narrata-store --target wasm32-wasip1
+      - bun scripts/checks.ts wasi
   check:r1:
     desc: Node stack and Web Gamebook gate (Rust, Wasm, browser regressions, generated-file drift)
-    cmds: [pwsh -NoProfile -File scripts/check-r1.ps1]
+    cmds:
+      - bun scripts/checks.ts gamebook-port
+      - cargo fmt --all --check
+      - cargo clippy -p narrata-nodes -p narrata-nodes-wasm -p narrata-node-tools -p narrata-content-local -p narrata-graph -p narrata-authoring -p narrata-authoring-wasm --all-targets --all-features -- -D warnings
+      # Lint the reader Wasm configuration without its legacy publishGraph feature.
+      - cargo clippy -p narrata-nodes-wasm --no-default-features --all-targets -- -D warnings
+      - cargo test -p narrata-nodes-wasm -p narrata-node-tools -p narrata-content-local -p narrata-graph -p narrata-authoring -p narrata-authoring-wasm
+      # Test nodes separately so authoring cannot enable nodes/trace in its default coverage.
+      - cargo test -p narrata-nodes
+      - cargo test -p narrata-nodes --all-features
+      - cargo check -p narrata-nodes-wasm --target wasm32-unknown-unknown
+      - cargo check -p narrata-nodes-wasm --no-default-features --target wasm32-unknown-unknown
+      - cargo check -p narrata-authoring --target wasm32-unknown-unknown
+      - cargo check -p narrata-authoring-wasm --target wasm32-unknown-unknown
+      - task: choice-graph:install
+      - task: check:r1:browser
+      - bun scripts/checks.ts r1-drift
+  check:r1:browser:
+    internal: true
+    dir: examples/gamebook-web
+    cmds:
+      - npm ci
+      - npm audit --audit-level=high
+      - npm run build
+      - npx playwright install --with-deps chromium
+      - npm run test:e2e
   check:web-storage:
     desc: IndexedDB storage adapter (type check, vitest) and its Chromium regressions on port 4183
     deps: [web:build]
@@ -32,7 +116,11 @@ tasks:
   check:server-storage:
     desc: PostgreSQL reference host types, PGlite conformance and optional real PostgreSQL tests
     deps: [web:build]
-    cmds: [pwsh -NoProfile -File scripts/check-server-storage.ps1]
+    dir: packages/narrata/kernel/js
+    cmds:
+      - npm ci
+      - npm run check
+      - npm run test:server
   check:hosted-book:
     desc: Hosted Book marker, authoring, online storage, independent graph service, and Chromium journey
     deps: [web:build]
@@ -168,7 +256,13 @@ tasks:
   check:vn:
     desc: VN reference player types and desktop/mobile Chromium journeys (port 4175)
     deps: [web:build]
-    cmds: [pwsh -NoProfile -File scripts/check-vn.ps1]
+    dir: examples/visual-novel-web
+    cmds:
+      - npm ci
+      - npm run check
+      - npm run build
+      - npx playwright install --with-deps chromium
+      - npm run test:e2e
   vn:publish:
     desc: Compile the host-owned VN source and write its immutable public objects
     deps: [web:build]
@@ -178,16 +272,23 @@ tasks:
     cmds: ['node examples/visual-novel-web/scripts/verify-installed-reference.mjs {{.CLI_ARGS}}']
   bench:g2:
     desc: Persistence and kernel benchmarks
-    cmds: [pwsh -NoProfile -File scripts/benchmark-g2.ps1]
+    cmds:
+      - cargo bench -p narrata-store --bench persistence
+      - cargo bench -p narrata-store --bench history
+      - cargo bench -p narrata-storage-sqlite --bench backend
+      - cargo bench -p narrata-testkit --bench kernel
   bench:nodes:
     desc: Synthetic 100k-choice works, lazy chunk loading and bounded cache measurements
-    cmds: ['pwsh -NoProfile -File scripts/benchmark-nodes.ps1 {{.CLI_ARGS}}']
+    cmds: ['bun scripts/bench.ts nodes {{.CLI_ARGS}}']
+  bench:graph:
+    desc: Graph layout and raw and gzip distribution sizes for 10k and 100k nodes
+    cmds: ['bun scripts/bench.ts graph {{.CLI_ARGS}}']
   docs:check:
     desc: Check relative links and heading anchors in Markdown
     cmds:
       - 'bun scripts/docs/check.ts {{.CLI_ARGS}}'
   test:scripts:
-    desc: Bun tests for goalctl and the docs checker
+    desc: Bun tests for repository scripts
     cmds:
       - 'bun test scripts {{.CLI_ARGS}}'
   goal:
@@ -195,6 +296,6 @@ tasks:
     cmds:
       - 'GOAL_MAX_WORKERS="${GOAL_MAX_WORKERS-3}" bun scripts/goal/goalctl.ts {{.CLI_ARGS}}'
   goal:manager:
-    desc: Start a Goal manager (Claude Code, Opus 5.5, xhigh) in its own Windows Terminal tab; arguments are the Goal slug and optional -Model/-Effort.
+    desc: Start a Claude Code Goal manager in the current terminal
     cmds:
-      - 'pwsh -NoProfile -File scripts/goal/start-manager.ps1 {{.CLI_ARGS}}'
+      - 'bun scripts/goal/start-manager.ts {{.CLI_ARGS}}'

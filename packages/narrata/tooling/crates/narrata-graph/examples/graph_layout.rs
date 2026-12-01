@@ -112,7 +112,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let summary = publication.summary.encode_json()?;
     let tile_bytes: usize = encoded.tiles.iter().map(|object| object.bytes.len()).sum();
     let encode_ns = encode_start.elapsed().as_nanos();
-    // Filesystem writes and the sampling grace period are outside measured CPU.
+    // Filesystem writes are outside measured CPU.
     let mut digests = Vec::new();
     for object in std::iter::once(&encoded.index).chain(&encoded.tiles) {
         fs::write(output.join(object.filename()), &object.bytes)?;
@@ -146,7 +146,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         serde_json::to_vec_pretty(&result)?,
     )?;
     println!("{result}");
-    std::thread::sleep(std::time::Duration::from_millis(200));
     Ok(())
 }
 

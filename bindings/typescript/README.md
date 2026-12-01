@@ -9,9 +9,6 @@ transaction. Its limits reject oversized saves before opening a write transactio
 
 Regenerate, type-check, and test the package with:
 
-```powershell
-npm install
-npm run generate:protocol
-npm run build
-npm test
+```text
+task check:typescript-binding
 ```

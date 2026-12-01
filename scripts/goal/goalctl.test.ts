@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { devNull } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { areaConflicts, authProblem, briefFile, claimConflicts, CODEX_MODEL, commitPaths, commitTrailers, failureHint,
@@ -20,7 +20,9 @@ const scratch: string[] = [];
 const spawned: number[] = [];
 
 function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), `goalctl-${prefix}-`));
+  const base = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, `goalctl-${prefix}-`));
   scratch.push(dir);
   return dir;
 }
@@ -30,7 +32,7 @@ afterAll(() => {
   for (const dir of scratch) {
     try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a held file */ }
   }
-});
+}, 60_000);
 
 const brief = `---
 id: G-040
@@ -120,8 +122,8 @@ describe('claims', () => {
       shared: ['adr:0013'] })])).toEqual([]);
     expect(pathsOverlap('crates/narrata-core/**', 'crates/narrata-store/**')).toBe(false);
     expect(pathsOverlap('crates/**', 'crates/narrata-store/src/lib.rs')).toBe(true);
-    expect(pathsOverlap('scripts/check-g*.ps1', 'scripts/check-r1.ps1')).toBe(false);
-    expect(pathsOverlap('scripts/check-g*.ps1', 'scripts/check-g5.ps1')).toBe(true);
+    expect(pathsOverlap('scripts/docs/*.ts', 'scripts/goal/goalctl.ts')).toBe(false);
+    expect(pathsOverlap('scripts/docs/*.ts', 'scripts/docs/check.ts')).toBe(true);
     expect(pathsOverlap('crates/*/tests/*sqlite*.rs', 'crates/narrata-store-sqlite/tests/sqlite.rs')).toBe(true);
     expect(pathsOverlap('crates/**/model.rs', 'crates/narrata-store/src/lib.rs')).toBe(false);
     expect(pathsOverlap('examples/gamebook-web/src/[a-z]*/**', 'examples/gamebook-web/src/reader/App.tsx')).toBe(true);
@@ -143,13 +145,13 @@ describe('Goals', () => {
   });
 
   test('another active Goal\'s areas refuse a claim; the own Goal\'s and unowned paths do not', () => {
-    const goalText = '---\r\n# 其他 Goal 的任务简报不得认领的粗粒度路径\r\nareas:\r\n  - crates/**  # kernel\r\n  - scripts/check-g*.ps1\r\n---\r\n# Kernel\r\n';
+    const goalText = '---\r\n# 其他 Goal 的任务简报不得认领的粗粒度路径\r\nareas:\r\n  - crates/**  # kernel\r\n  - scripts/docs/*.ts\r\n---\r\n# Kernel\r\n';
     const areas = { 'kernel-and-saves': goalAreas(goalText), 'narrative-core': ['packages/narrata/nodes/**'] };
-    expect(areas['kernel-and-saves']).toEqual(['crates/**', 'scripts/check-g*.ps1']);
+    expect(areas['kernel-and-saves']).toEqual(['crates/**', 'scripts/docs/*.ts']);
     expect(areaConflicts(['crates/narrata-core/src/kernel.rs'], 'narrative-core', areas))
       .toEqual(['path crates/narrata-core/src/kernel.rs lies in Goal kernel-and-saves\'s area crates/**']);
     expect(areaConflicts(['crates/**'], 'kernel-and-saves', areas)).toEqual([]);
-    expect(areaConflicts(['scripts/check-r1.ps1', 'docs/product/goal.md'], 'narrative-core', areas)).toEqual([]);
+    expect(areaConflicts(['scripts/goal/goalctl.ts', 'docs/product/goal.md'], 'narrative-core', areas)).toEqual([]);
     expect(goalAreas('# A Goal without frontmatter\n')).toEqual([]);
   });
 
@@ -258,8 +260,9 @@ describe('engines', () => {
     expect(args).toEqual(['-p', 'p', '-m', 'grok-4.7', '--reasoning-effort', 'high', '--permission-mode', 'bypassPermissions',
       '--no-subagents', '--output-format', 'json', '--cwd', '/w', '-r', 's']);
     expect(promptOnStdin('grok')).toBe(false);
-    expect(() => launchCommand({ id: 'G-095', effort: 'high', session: '', prompt: 'x'.repeat(40_000), resume: false, engine: 'grok' }))
-      .toThrow('Windows limit');
+    const long = () => launchCommand({ id: 'G-095', effort: 'high', session: '', prompt: 'x'.repeat(40_000), resume: false, engine: 'grok' });
+    if (windows) expect(long).toThrow('Windows limit');
+    else expect(long()[1][1]).toHaveLength(40_000);
   });
 
   test('GOAL_<FAMILY>_COMMAND replaces the executable with a path or an argv prefix', () => {
@@ -301,8 +304,6 @@ describe('engines', () => {
   });
 
   test('gates, browser suites and workspace builds are heavy; per-crate checks are not', () => {
-    expect(isHeavyCommand(['pwsh', '-File', 'scripts/check-r1.ps1'])).toBe(true);
-    expect(isHeavyCommand(['powershell', '-File', '.\\scripts\\check-g5.ps1'])).toBe(true);
     expect(isHeavyCommand(['npm', '--prefix', 'examples/gamebook-web', 'run', 'test:e2e'])).toBe(true);
     expect(isHeavyCommand(['npx', 'playwright', 'test'])).toBe(true);
     expect(isHeavyCommand(['cargo', 'test', '--workspace'])).toBe(true);
@@ -312,7 +313,7 @@ describe('engines', () => {
     expect(isHeavyCommand(['npm', 'run', 'check'])).toBe(false);
     expect(isHeavyCommand(['task', 'check:r1'])).toBe(true);
     expect(isHeavyCommand(['C:\\tools\\task.exe', 'bench:g2'])).toBe(true);
-    expect(isHeavyCommand(['pwsh', '-File', 'scripts/benchmark-g2.ps1'])).toBe(true);
+    expect(isHeavyCommand(['task', 'bench:graph'])).toBe(true);
     expect(isHeavyCommand(['task', 'docs:check'])).toBe(false);
     expect(isHeavyCommand(['task', 'test:scripts'])).toBe(false);
   });
@@ -352,7 +353,7 @@ describe('engines', () => {
   });
 });
 
-describe('Windows processes', () => {
+describe('worker processes', () => {
   const sleeper = (...extra: string[]) => {
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', ...extra], { detached: true, stdio: 'ignore', windowsHide: true });
     child.unref();
@@ -396,7 +397,7 @@ setInterval(() => {}, 1000);
     expect(processInfo(child).alive).toBe(false);
   }, 20_000);
 
-  test('the worktree pattern matches every path spelling and not a longer sibling', () => {
+  test.if(windows)('the worktree pattern matches every Windows path spelling and not a longer sibling', () => {
     const pattern = new RegExp(worktreeProcessPattern('D:\\repo\\.temp\\worktrees\\g-100'), 'i');
     expect(pattern.test('"C:\\bun.exe" D:\\repo\\.temp\\worktrees\\g-100\\target\\debug\\x.exe')).toBe(true);
     expect(pattern.test('node d:/repo/.temp/worktrees/g-100/node_modules/vite/bin/vite.js')).toBe(true);
@@ -405,7 +406,7 @@ setInterval(() => {}, 1000);
     expect(pattern.test('D:\\repo\\.temp\\worktrees\\g-1000\\target\\x.exe')).toBe(false);
   });
 
-  test.if(windows)('sweeps the processes that run from a worktree and spares its siblings', async () => {
+  test('sweeps the processes that run from a worktree and spares its siblings', async () => {
     const dir = tempDir('sweep');
     const inside = sleeper(join(dir, 'g-100', 'marker'));
     const sibling = sleeper(join(dir, 'g-1000', 'marker'));
@@ -862,13 +863,16 @@ describe('lifecycle', () => {
 
 describe('check slots', () => {
   test('a slot runs the command and frees itself; heavy commands also hold the heavy lock', () => {
-    const dir = repo({ 'scripts/check-x.ps1': 'if (Test-Path .temp/goal/slots/heavy/owner.json) { exit 9 } else { exit 4 }\n' });
+    const dir = repo({
+      'Taskfile.yml': "version: '3'\ntasks:\n  check:x:\n    cmds: [bun check.ts]\n",
+      'check.ts': "if (!await Bun.file('.temp/goal/slots/heavy/owner.json').exists()) process.exit(4);\n",
+    });
     const count = "const fs = require('fs'); const d = '.temp/goal/slots'; process.exit(fs.readdirSync(d).filter(n => /^light-\\d+$/.test(n)).length * 10 + (fs.existsSync(d + '/heavy/owner.json') ? 1 : 0))";
     expect(goalctl(dir, ['slot', '--', process.execPath, '-e', count]).code).toBe(10);
     expect(goalctl(dir, ['slot', '--heavy', '--', process.execPath, '-e', count]).code).toBe(11);
     // A command inside a slot takes no second one.
     expect(goalctl(dir, ['slot', '--', process.execPath, GOALCTL, 'slot', '--', process.execPath, '-e', count]).code).toBe(10);
-    expect(goalctl(dir, ['slot', '--', 'scripts/check-x.ps1']).code).toBe(9);
+    expect(goalctl(dir, ['slot', '--', 'task', 'check:x']).code).toBe(0);
     expect(goalctl(dir, ['slot', '--', 'goalctl-no-such-command']).code).not.toBe(0);
     expect(spawnSync(process.execPath, ['-e', "process.exit(require('fs').readdirSync('.temp/goal/slots').length)"], { cwd: dir }).status).toBe(0);
   }, 60_000);

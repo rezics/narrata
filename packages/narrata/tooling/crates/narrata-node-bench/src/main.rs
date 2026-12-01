@@ -345,8 +345,6 @@ fn read(directory: &Path, capacity: NonZeroUsize, steps: usize, output: &Path) -
     };
     write_json(output, &report)?;
     println!("{}", serde_json::to_string(&report).map_err(json)?);
-    // Give the Windows parent time to sample the process's historical working-set peak.
-    std::thread::sleep(Duration::from_millis(200));
     Ok(())
 }
 

@@ -8,4 +8,4 @@ The maintainer can edit documentation during work. Inspect those changes before 
 
 ## Start a manager
 
-Run `task goal:manager -- <goal>` to launch the configured Windows Terminal manager. Run `task goal -- status` to inspect work without starting a new session.
+Run `task goal:manager -- <goal>` in a terminal you can leave open to launch the interactive Claude Code manager with Remote Control. It defaults to Opus 5.5 and `xhigh` effort. Pass `--model <model>` or `--effort <effort>` after the Goal slug to override those settings, or pass `--dry-run` to inspect the invocation. Run `task goal -- status` to inspect work without starting a new session.
