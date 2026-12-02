@@ -52,3 +52,5 @@ A successful map capture makes the snapshot available at the [reader map graph e
 ## Integration acceptance
 
 Verify ordinary reading with nested chapters, then publish a book with a middle-of-chapter detour and a state-dependent final choice. Save inside the detour, reload, switch language, and return to the rest of the original chapter. Publish an update and verify that the saved session can still reopen its exact edition. Exercise publication failure, save contention and content withdrawal. Validate the author graph and a reader's revealed route with different permissions.
+
+[Production choice authoring plan](rezics-authoring.md)
