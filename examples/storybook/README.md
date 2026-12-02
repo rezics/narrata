@@ -2,7 +2,7 @@
 
 From the repository root, run `task storybook:dev` and open [Storybook](http://127.0.0.1:6006). Pass `-- 1000` to generate 1,000 Harbor Lights chapters.
 
-The Gamebook group contains the Mountain Letter local pack, both Lantern Path online hosts, and the Harbor Lights reader, choice graph, and chapter editor. The Visual Novel group contains the River Road player and editor. Each story opens the working example app. Its controls, saves, assets, and routes behave the same way as they do outside the catalogue.
+The Gamebook group contains the Mountain Letter local pack, both Lantern Path online hosts, and the Harbor Lights chapter and interactive reading references. The Visual Novel group contains the River Road player and editor. Each story opens the working example app. Its controls, saves, assets, and routes behave the same way as they do outside the catalogue.
 
 The launcher starts Storybook and both Vite example servers on loopback. The story sources live in [stories/gamebook](stories/gamebook/) and [stories/visual-novel](stories/visual-novel/). Gamebook source and content stay with [the Gamebook example](../gamebook-web/README.md). Visual Novel source stays with [the VN example](../visual-novel-web/).
 

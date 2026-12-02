@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { openBook } from "@rezics/narrata/reader";
+import { createGraphController } from "@rezics/narrata/graph";
+import { openBook, type Resolution } from "@rezics/narrata/reader";
 import { readReaderMapResponse } from "@rezics/narrata/reader-map";
 import { z } from "zod";
 import { createHostedBookHost } from "../scripts/hosted-book-host.ts";
@@ -10,7 +11,7 @@ import { createHostedBookHost } from "../scripts/hosted-book-host.ts";
 const release = z.object({ artifactId: z.string(), namesId: z.string(), publicationId: z.string(), workId: z.string() });
 const session = z.object({ execution: z.string(), author: z.boolean(), library: z.array(z.number()).length(16) });
 
-test("host binds online saves and reader maps to the authenticated execution", async () => {
+test("host binds graph access and online saves to the authenticated execution", { timeout: 20_000 }, async () => {
   const host = await createHostedBookHost();
   const server = createServer((request, response) => {
     void host.handle(request, response).then(handled => {
@@ -59,10 +60,43 @@ test("host binds online saves and reader maps to the authenticated execution", a
     const graph = `${origin}/choice-graph/v1/${catalogue.workId}/${catalogue.publicationId}`;
     const editorGraph = await fetch(graph + "/author", { headers: { Cookie: editor.token } });
     assert.equal(editorGraph.status, 200);
-    const graphInfo = z.object({ index_object_id: z.string() }).parse(await editorGraph.json());
+    const graphInfo = z.object({
+      index_object_id: z.string(),
+      labels: z.array(z.object({ cluster: z.string(), object_id: z.string() })),
+    }).parse(await editorGraph.json());
     assert.equal((await fetch(graph + "/author")).status, 404);
     assert.equal((await fetch(graph + "/author", { headers: { Cookie: reader.token } })).status, 200);
     assert.equal((await fetch(graph + "/author/" + graphInfo.index_object_id, { headers: { Cookie: reader.token } })).status, 200);
+    const authorPath = graph + "/author";
+    for (const [language, title] of [["en", "The signal room"], ["zh-Hans", "信号室"]] as const) {
+      const controller = createGraphController({
+        indexId: graphInfo.index_object_id,
+        labels: graphInfo.labels.map(label => ({ cluster: label.cluster.slice("cluster:".length), objectId: label.object_id })),
+        overviewTitleLimit: 32,
+        async fetchObject(id) {
+          const reply = await fetch(authorPath + "/" + id, { headers: { Cookie: reader.token } });
+          assert.equal(reply.status, 200);
+          return new Uint8Array(await reply.arrayBuffer());
+        },
+        resolver: { async resolve({ items }) {
+          const reply = await post("content", reader.token, {
+            artifactId: catalogue.artifactId, language,
+            items: items.map(({ content }) => ({ kind: "label", ...content })),
+          });
+          assert.equal(reply.status, 200);
+          return await reply.json() as Resolution[];
+        } },
+      });
+      try {
+        assert.equal(await controller.start(), true);
+        const signal = controller.getSnapshot().screen?.nodes.find(node => node.label === title);
+        assert.ok(signal?.enter);
+        assert.equal(await controller.enterCluster(signal.enter.cluster), true);
+        assert.equal(controller.getSnapshot().screen?.level, "cluster");
+        assert.equal(await controller.back(), true);
+        assert.equal(controller.getSnapshot().screen?.level, "work");
+      } finally { controller.dispose(); }
+    }
     assert.equal((await post("publish", reader.token, { expectedRevision: 1 })).status, 403);
     const bareArtifact = catalogue.artifactId.slice("artifact:".length);
     const program = `${api}program/${bareArtifact}/`;
@@ -102,6 +136,7 @@ test("host binds online saves and reader maps to the authenticated execution", a
         artifactId: catalogue.artifactId, cursor: confirmed.cursor,
       });
       assert.ok(map.units.some(unit => unit.content.key === "hold"));
+      assert.equal(map.units.some(unit => unit.content.key === "signal"), false);
       assert.ok(map.edges.some(edge => edge.option === visit.id));
       for (const [language, text] of [["en", "Visit the cargo hold"], ["zh-Hans", "去货舱看看"]] as const) {
         const translations = await post("content", reader.token, {

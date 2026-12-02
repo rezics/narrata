@@ -6,9 +6,9 @@ Authors publish immutable programs. The host supplies prose, translations, optio
 
 ## Browse the demos
 
-Run `task storybook:dev` at the repository root and open [Storybook](http://127.0.0.1:6006). The catalogue has the Gamebook and Visual Novel examples, including the reader's choice graph. Add `-- 1000` to explore the generated thousand-chapter book. [Demo catalogue](examples/storybook/README.md)
+Run `task storybook:dev` at the repository root and open [Storybook](http://127.0.0.1:6006). The catalogue contains the standalone Gamebook and Visual Novel examples. Add `-- 1000` to explore the generated thousand-chapter book. [Demo catalogue](examples/storybook/README.md)
 
-From the repository root, run `task hosted-book:dev` and open [Harbor Lights](http://127.0.0.1:4173/?hosted-book). The example shows ordinary chapter navigation, a chapter-end choice editor, bilingual play, online saves, and revealed routes. [Reference book instructions](examples/gamebook-web/README.md)
+From the repository root, run `task hosted-book:dev` and open [Harbor Lights](http://127.0.0.1:4173/?hosted-book). The example shows ordinary chapter navigation, bilingual play and online saves. Its integration tests exercise chapter-end publication and revealed routes. [Reference book instructions](examples/gamebook-web/README.md)
 
 Run `task web:pack` to build the pre-release SDK. [SDK usage](packages/narrata/web/README.md)
 

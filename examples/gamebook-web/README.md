@@ -2,15 +2,13 @@
 
 ## Hosted Book
 
-Run `task hosted-book:dev` at the repository root and open [Harbor Lights](http://127.0.0.1:4173/?hosted-book). The first local session can edit the sample book.
+Run `task hosted-book:dev` at the repository root and open [Harbor Lights](http://127.0.0.1:4173/?hosted-book).
 
 1. Open any of the seven chapters from the nested table of contents.
-2. Insert the chapter-end choice in the editor and publish the interactive edition.
-3. Start interactive reading. At the first choice inside the quay chapter, visit the cargo hold, then follow the bell to the signal room. Reload there to restore both suspended chapters.
-4. Switch the text language and relay the signal. The last lines of the signal room lead into the rest of the cargo hold, and the last lines of the cargo hold lead back to the quay after the original choice. Relaying the signal makes the keeper willing to vouch for you.
-5. Open your revealed route, then switch the text language again to translate its chapter and choice labels. Open **Choice graph** above the contents to browse the full published graph and expand a named cluster.
+2. Start interactive reading. At the first choice inside the quay chapter, visit the cargo hold, then follow the bell to the signal room. Reload there to restore both suspended chapters.
+3. Switch the text language and relay the signal. The last lines of the signal room lead into the rest of the cargo hold, which returns to the quay after the original choice.
 
-Five detour chapters are generated from a compact set of bilingual scenes at startup. The host uses in-process accounts and drafts, PGlite for gameplay saves, and an independent filesystem graph store. Each run starts a local reference instance under `.temp/hosted-book-*`. Use `task check:hosted-book` for validation. [REZICS transfer points](../../docs/integrations/rezics.md#hosted-book-reference)
+REZICS hosts the production chapter editor and interactive maps. The standalone reference uses in-process accounts and drafts, PGlite saves, and an independent filesystem graph store. Each run starts a local reference instance under `.temp/hosted-book-*`. Use `task check:hosted-book` to exercise publication, graph access and map isolation through the host APIs and bilingual reading through Chromium. [REZICS transfer points](../../docs/integrations/rezics.md#hosted-book-reference)
 
 ### Generated survey
 

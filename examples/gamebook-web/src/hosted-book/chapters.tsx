@@ -28,11 +28,8 @@ function render(node: ChapterNode): ReactNode {
   }
 }
 
-export function ChapterBlocks({ blocks, edit = false }: { readonly blocks: readonly ChapterBlock[]; readonly edit?: boolean }) {
-  return blocks.map(block => {
-    const point = chapterChoicePointId(block);
-    return <div key={block.attrs.id} data-block-id={block.attrs.id} data-choice-point={point}>
-      {edit && point ? <p className="hosted-book-marker">Choice marker <code>{block.attrs.id}</code></p> : render(block)}
-    </div>;
-  });
+export function ChapterBlocks({ blocks }: { readonly blocks: readonly ChapterBlock[] }) {
+  return blocks.map(block => <div key={block.attrs.id} data-block-id={block.attrs.id} data-choice-point={chapterChoicePointId(block)}>
+    {render(block)}
+  </div>);
 }

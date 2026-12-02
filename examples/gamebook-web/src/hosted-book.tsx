@@ -5,19 +5,17 @@ import {
   language, loadCatalogue, loadChapter, openAccount, type Account, type Catalogue, type ChapterId, type Language,
 } from "./hosted-book/client.ts";
 import { ChapterBlocks } from "./hosted-book/chapters.tsx";
-import { ChoiceGraph } from "./hosted-book/choice-graph.tsx";
 import type { ChapterRevision } from "./hosted-book/document.ts";
-import { Editor } from "./hosted-book/editor.tsx";
 import { Play } from "./hosted-book/play.tsx";
 import "./hosted-book.css";
 
-type Surface = "read" | "play" | "graph" | "edit";
+type Surface = "read" | "play";
 function message(error: unknown) {
   return error instanceof Error ? error.message : "The request could not be completed.";
 }
 function initialSurface(): Surface {
   const selected = new URLSearchParams(location.search).get("view");
-  return selected === "play" || selected === "graph" || selected === "edit" ? selected : "read";
+  return selected === "play" ? "play" : "read";
 }
 function chapterTitle(items: readonly HostedBookTocEntry[], chapter: ChapterId, lang: Language): string | undefined {
   for (const item of items) {
@@ -85,7 +83,6 @@ function HostedBook() {
     history.replaceState(null, "", url);
     setSurface(value);
   }
-  async function refreshCatalogue() { setPublished(await loadCatalogue()); }
   return <main className="hosted-book">
     <header className="hosted-book-header">
       <h1 lang={lang}>{lang === "en" ? "Harbor Lights" : "港灯"}</h1>
@@ -103,22 +100,15 @@ function HostedBook() {
     {error && <p role="alert">{error}</p>}
     {published && active && <div className="hosted-book-layout">
       <aside className="hosted-book-sidebar">
-        <button onClick={() => navigate("graph")} aria-pressed={surface === "graph"}>Choice graph</button>
         <nav aria-label="Book contents">
           <h2>Contents</h2>
           <Toc items={published.toc} lang={lang} selected={surface === "read" ? chapter : null}
             select={value => { setChapter(value); navigate("read"); }} />
         </nav>
         <button onClick={() => navigate("play")} aria-pressed={surface === "play"}>Continue interactive reading</button>
-        {active.author && <button onClick={() => navigate("edit")} aria-pressed={surface === "edit"}>Edit chapter</button>}
       </aside>
       {surface === "play" ? <Play active={active} lang={lang} />
-        : surface === "graph" ? <section className="hosted-book-panel" lang={lang}>
-            <h2>Choice graph</h2>
-            <ChoiceGraph published={published} lang={lang} name="Published choice graph" />
-          </section>
-        : surface === "edit" && active.author ? <Editor lang={lang} published={published} onPublished={refreshCatalogue} />
-          : <ReadChapter key={chapter + "/" + lang + "/" + published.artifactId} chapter={chapter} lang={lang} artifact={published.artifactId}
+        : <ReadChapter key={chapter + "/" + lang + "/" + published.artifactId} chapter={chapter} lang={lang} artifact={published.artifactId}
               title={chapterTitle(published.toc, chapter, lang) ?? "Chapter"} />}
     </div>}
   </main>;

@@ -15,9 +15,3 @@ export const ChapterReader: Story = {
 export const InteractiveReading: Story = {
   args: { title: "Harbor Lights interactive reading", path: "/?hosted-book&view=play" },
 };
-export const ChoiceGraph: Story = {
-  args: { title: "Harbor Lights choice graph", path: "/?hosted-book&view=graph" },
-};
-export const ChapterEditor: Story = {
-  args: { title: "Harbor Lights chapter editor", path: "/?hosted-book&view=edit" },
-};
