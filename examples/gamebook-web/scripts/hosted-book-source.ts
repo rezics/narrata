@@ -1,5 +1,5 @@
 import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
-import type { Authoring, Diagnostic, DraftRecord, Entropy, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
+import type { Authoring, ContentOutline, Diagnostic, DraftRecord, Entropy, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
 import { hostedBookChapterIds, hostedBookProvider, maxHostedBookChapters } from "../src/hosted-book/catalogue.ts";
 import {
   chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
@@ -214,10 +214,19 @@ export interface HostedBookEdition extends HostedBookDraft {
   readonly labels: Labels;
 }
 
+export interface HostedBookCheckedSource {
+  readonly revision: number;
+  readonly publicationId: string;
+  readonly artifactId: string;
+  readonly records: readonly DraftRecord[];
+  readonly outline: ContentOutline;
+}
+
 export interface HostedBookAuthoring {
   readonly toc: readonly HostedBookTocEntry[];
   draft(): HostedBookDraft;
   current(): HostedBookEdition;
+  checkedSource(): HostedBookCheckedSource;
   edition(artifactId: string): HostedBookEdition | undefined;
   insertSelector(input: unknown): HostedBookDraft;
   publish(input: unknown, beforeSwitch?: (edition: HostedBookEdition) => Promise<void>): Promise<HostedBookEdition>;
@@ -268,7 +277,7 @@ function compile(api: Authoring, records: readonly DraftRecord[], draft: HostedB
         }
       }
       const edition: HostedBookEdition = { ...draft, publication, diagnostics: result.report.diagnostics, optionLabelKeys, labels };
-      return { edition, records: checked };
+      return { edition, records: checked, outline: english };
     } catch (error) {
       publication.free();
       throw error;
@@ -315,10 +324,10 @@ export async function createHostedBookAuthoring(
       return compile(api, records, { revision: 1, documents: initialDocuments(records, survey) }, labels);
     } catch (error) { minter.free(); throw error; }
   })();
-  let current = initial.edition;
+  let current = initial;
   let records = initial.records;
-  let draft: HostedBookDraft = { revision: current.revision, documents: current.documents };
-  const editions = new Map([[current.publication.artifactId, current]]);
+  let draft: HostedBookDraft = { revision: current.edition.revision, documents: current.edition.documents };
+  const editions = new Map([[current.edition.publication.artifactId, current.edition]]);
   let closed = false;
 
   function checkOpen() { if (closed) throw new Error("Hosted book authoring has closed"); }
@@ -326,7 +335,15 @@ export async function createHostedBookAuthoring(
   return {
     toc: survey ? [...hostedBookToc, survey.toc] : hostedBookToc,
     draft: () => structuredClone(draft),
-    current: () => current,
+    current: () => current.edition,
+    checkedSource() {
+      checkOpen();
+      const { revision, publication } = current.edition;
+      return structuredClone({
+        revision, publicationId: publication.publicationId, artifactId: publication.artifactId,
+        records: current.records, outline: current.outline,
+      });
+    },
     edition: artifactId => editions.get(artifactId),
     insertSelector(input) {
       checkOpen();
@@ -364,20 +381,20 @@ export async function createHostedBookAuthoring(
       checkOpen();
       const publishRequest = request(input);
       checkedRevision(publishRequest.expectedRevision, draft.revision);
-      if (current.revision === draft.revision) return current;
+      if (current.edition.revision === draft.revision) return current.edition;
       const previous = current;
       const pendingDraft = draft;
-      const candidate = compile(api, records, pendingDraft, labels, previous.publication);
+      const candidate = compile(api, records, pendingDraft, labels, previous.edition.publication);
       let switched = false;
       try {
         await beforeSwitch?.(candidate.edition);
         checkOpen();
         if (draft !== pendingDraft || current !== previous) throw new HostedBookAuthoringError(409, "The book changed before publication could switch");
         records = candidate.records;
-        current = candidate.edition;
-        editions.set(current.publication.artifactId, current);
+        current = candidate;
+        editions.set(current.edition.publication.artifactId, current.edition);
         switched = true;
-        return current;
+        return current.edition;
       } finally { if (!switched) candidate.edition.publication.free(); }
     },
     close() {

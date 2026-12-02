@@ -6,9 +6,16 @@ source and exact placement bindings used to build that publication.
 
 ## Pilot source
 
-Export the checked `DraftRecord` set for Harbor Lights, including the passage headers and their
-`choice_order` lists, from the same publication operation that produced the reader fixture. Rebuild
-the artifact from this seed, its publication ancestor and the same content outlines.
+Run `NARRATA_HOSTED_BOOK_EXPORT_AUTHOR=1 task hosted-book:export` to export the checked
+`DraftRecord` set for Harbor Lights from the same publication that produces the reader fixture.
+The optional `.temp/harbor-lights-author-7/source.json` file contains canonical record JSON by
+record key, the common bilingual outline and passage ranges by fixture chapter. Export checks
+that the emitted records and outline reproduce the exact artifact and publication with its
+ancestor. Keep the source file on the author side.
+
+The reader host export `host.json` includes `choicesByNode` for the full published graph. It maps
+stable Narrata node IDs to ordered option IDs and label keys from the same checked source.
+Use that projection after full graph admission. Reader route labels come from the saved route.
 
 The REZICS import binds each editable chapter occurrence and language to its exact native Post ID,
 revision and digest, narrative content unit and admitted placement ranges. A range identifies the
