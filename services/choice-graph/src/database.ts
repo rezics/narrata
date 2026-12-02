@@ -10,14 +10,19 @@ export function openGraphDatabase(connectionString: string): Pool {
   });
 }
 
-export async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function transaction<T>(
+  pool: Pool,
+  run: (client: PoolClient) => Promise<T>,
+  mode: "READ COMMITTED READ WRITE" | "REPEATABLE READ READ ONLY" = "READ COMMITTED READ WRITE",
+  schema: "choice_graph" | "narrata_reader" = "choice_graph",
+): Promise<T> {
   const client = await pool.connect();
   let unusable = true;
   try {
-    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE");
+    await client.query("BEGIN ISOLATION LEVEL " + mode);
     unusable = false;
     try {
-      await client.query("SET LOCAL search_path TO choice_graph, pg_catalog");
+      await client.query("SET LOCAL search_path TO " + schema + ", pg_catalog");
       const result = await run(client);
       await client.query("COMMIT");
       return result;

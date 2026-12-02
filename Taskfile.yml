@@ -144,6 +144,16 @@ tasks:
       - npm ci
       - npx playwright install chromium
       - npm run test:e2e -- hosted-book-scale.spec.ts
+  hosted-book:export:
+    desc: Export a checked Harbor Lights release and native host fixture (7 to 1000 chapters)
+    deps: [web:build]
+    dir: examples/gamebook-web
+    env:
+      NARRATA_HOSTED_BOOK_CHAPTERS: '{{default "7" .CLI_ARGS}}'
+    cmds:
+      - task: choice-graph:install
+      - npm ci
+      - bun scripts/hosted-book-export.ts
   hosted-book:dev:
     desc: Run the local interactive book, optionally passing a total of 7 to 1000 chapters
     deps: [web:build]

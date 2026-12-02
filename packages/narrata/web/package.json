@@ -57,6 +57,10 @@
       "types": "./dist/graph/index.d.ts",
       "import": "./dist/graph/index.js"
     },
+    "./graph/gateway": {
+      "types": "./dist/graph/gateway.d.ts",
+      "import": "./dist/graph/gateway.js"
+    },
     "./graph/react": {
       "types": "./dist/graph/react.d.ts",
       "import": "./dist/graph/react.js"

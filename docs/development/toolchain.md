@@ -45,3 +45,11 @@ Set `NARRATA_POSTGRES_URL` to a PostgreSQL test database whose role can create a
 Use `task bench:g2` for persistence and kernel performance. `task bench:nodes` measures lazy loading and bounded caches, and `task bench:graph` measures graph layout and distribution size. Both run 10,000- and 100,000-item inputs three times by default. Pass a different repetition count after `--`. Reports and subprocess logs are under `.temp/nodes-scale/` and `.temp/graph-layout/`. The `peak_working_set_bytes` field records peak resident memory as reported by Bun, or `null` if the runtime supplies no measurement.
 
 Keep input versions and measurements with the test results. Use the [Goal workflow](../goals/README.md) for check slots when multiple workers share a checkout.
+
+The `task hosted-book:export -- 7` Task builds the checked pilot and host fixtures under
+`.temp/harbor-lights-7`. The thousand-chapter scale variant uses `-- 1000`. See
+[Hosted reader configuration](../../services/choice-graph/README.md#hosted-reader).
+
+Build the SDK release asset from its tagged checkout with `task web:pack`. Attach
+`.temp/web-pack/rezics-narrata-<version>.tgz` and its printed SHA-256 digest to that
+tag's GitHub release. Consumers can pin the versioned asset URL and lockfile integrity.

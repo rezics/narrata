@@ -126,6 +126,7 @@ if (!check) {
   cpSync(resolve(stage, "src/graph/validate-reader-map.js"), resolve(dist, "graph/validate-reader-map.js"));
   cpSync(resolve(stage, "src/graph/validate-reader-map.d.ts"), resolve(dist, "graph/validate-reader-map.d.ts"));
   cpSync(resolve(root, "packages/narrata/tooling/crates/narrata-authoring/sql/relations-v1.sql"), resolve(dist, "server/relations-v1.sql"));
+  cpSync(resolve(root, "packages/narrata/kernel/js/server/001-libraries.sql"), resolve(dist, "server/001-libraries.sql"));
   // Keep optional authoring/server and raw compatibility capabilities inside their JS budgets.
   // Per-module minification preserves ESM boundaries and package-relative Wasm URLs.
   for (const directory of ["authoring", "maintenance", "storage", "server", "authoring-wasm", "wasm"]) {

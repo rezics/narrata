@@ -37,6 +37,9 @@ test("three levels use published coordinates, batch only visible titles, preserv
       const first = screen.nodes.find(node => node.id === tile.columns.ids[0])!;
       const origin = index.clusters[tile.columns.clusters[0]!]!;
       expect(first.x).toBe(Number(BigInt(tile.columns.x[0]!) + origin.originX - index.clusters[cluster]!.originX));
+      for (const node of screen.nodes) {
+        if (node.label !== `〔${node.id}〕`) expect(node.content?.key).toBe(node.label);
+      }
       expect(controller.cacheStats().objects).toBeLessThanOrEqual(2);
       expect(controller.cacheStats().bytes).toBeLessThanOrEqual(4000);
       expect(await controller.back()).toBe(true);
@@ -93,7 +96,9 @@ test("unavailable titles keep IDs as placeholders and resolver failures preserve
       const enter = controller.getSnapshot().screen?.nodes[0]?.enter;
       if (!enter || enter.partition === undefined) throw new Error("partition");
       await controller.enterPartition(0, enter.partition);
-      expect(controller.getSnapshot().screen?.nodes.every(node => node.label === `〔${node.id}〕`)).toBe(true);
+      const nodes = controller.getSnapshot().screen?.nodes ?? [];
+      expect(nodes.every(node => node.label === `〔${node.id}〕`)).toBe(true);
+      expect(nodes.some(node => node.content !== undefined)).toBe(true);
       expect(controller.getSnapshot().screen?.level).toBe("node");
     } finally { controller.dispose(); }
   }

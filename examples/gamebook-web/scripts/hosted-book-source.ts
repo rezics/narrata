@@ -1,5 +1,5 @@
 import { decodeRecord, loadAuthoring } from "@rezics/narrata/server";
-import type { Authoring, Diagnostic, DraftRecord, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
+import type { Authoring, Diagnostic, DraftRecord, Entropy, GraphSource, PackageSource, ProjectManifest, Publication } from "@rezics/narrata/server";
 import { hostedBookChapterIds, hostedBookProvider, maxHostedBookChapters } from "../src/hosted-book/catalogue.ts";
 import {
   chapterContentOutline, insertChoiceMarker, parseChapterDocument, toNativeChapter,
@@ -293,7 +293,9 @@ function checkedRecord(api: Authoring, record: DraftRecord): DraftRecord {
 }
 
 /** The reference host supplies access control, transport and graph registration around this flow. */
-export async function createHostedBookAuthoring(chapters: number = hostedBookChapterIds.length): Promise<HostedBookAuthoring> {
+export async function createHostedBookAuthoring(
+  chapters: number = hostedBookChapterIds.length, entropy?: Entropy,
+): Promise<HostedBookAuthoring> {
   if (!Number.isSafeInteger(chapters) || chapters < hostedBookChapterIds.length || chapters > maxHostedBookChapters) {
     throw new RangeError("Invalid hosted book chapter count");
   }
@@ -304,7 +306,7 @@ export async function createHostedBookAuthoring(chapters: number = hostedBookCha
   } : hostedBookLabels;
   const api = await loadAuthoring();
   const source = bookSource(survey);
-  const minter = api.createMinter();
+  const minter = api.createMinter(entropy);
   const initial = (() => {
     try {
       const filled = minter.fill(source.manifest, source.packages);

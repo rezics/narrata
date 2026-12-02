@@ -37,7 +37,7 @@ async function bundled(entry) {
   const chunks = (Array.isArray(result) ? result : [result]).flatMap(result => result.output).filter(item => item.type === "chunk").map(item => Buffer.from(item.code));
   return { raw: chunks.reduce((sum, chunk) => sum + chunk.length, 0), gzip: chunks.reduce((sum, chunk) => sum + gzipSync(chunk, { level: 9 }).length, 0) };
 }
-const graph = await bundled({ graph: "dist/graph/index.js", react: "dist/graph/react.js" });
+const graph = await bundled({ graph: "dist/graph/index.js", react: "dist/graph/react.js", gateway: "dist/graph/gateway.js" });
 const readerMap = await bundled({ map: "dist/graph/reader-map.js", react: "dist/graph/reader-map-react.js" });
 // Count only modules unique to the new entry. Shared runtime transport, storage and Wasm glue
 // stay in the common runtime/reader asset totals rather than being charged twice here.

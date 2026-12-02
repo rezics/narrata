@@ -1,3 +1,4 @@
+import { isDigest } from "@rezics/narrata/graph/gateway";
 import { Elysia } from "elysia";
 import type { Pool } from "pg";
 import { Type } from "typebox";
@@ -9,8 +10,10 @@ import {
   MAX_MAP_BYTES, commitId, parseGraphRead, scopeId,
 } from "./index.ts";
 import { PostgresGraphStore } from "./postgres.ts";
-import { isDigest } from "./publication.ts";
 import { decodeChoiceGraphUpload, MAX_UPLOAD_BYTES } from "./upload.ts";
+import { RequestError, readBody } from "./request.ts";
+import { readerDatabaseReady } from "./reader-database.ts";
+import { HOSTED_READER_PREFIX, createHostedReader, type HostedReaderOptions } from "./hosted-reader.ts";
 
 const privateHeaders = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 const pageQuery = Type.Object({
@@ -20,9 +23,6 @@ const pageQuery = Type.Object({
 const releaseParams = Type.Object({ workId: Type.String(), publicationId: Type.String() });
 const readerParams = Type.Object({ ...releaseParams.properties, sessionId: Type.String(), cursor: Type.String() });
 
-class RequestError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
-}
 function json(status: number, value: unknown): Response {
   return Response.json(value, { status, headers: privateHeaders });
 }
@@ -33,41 +33,17 @@ function noContent(): Response {
   return new Response(null, { status: 204, headers: privateHeaders });
 }
 
-async function readBody(request: Request, maximum: number): Promise<Uint8Array> {
-  const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim();
-  if (type !== "application/json") throw new RequestError(415, "json_required");
-  const length = request.headers.get("content-length");
-  if (length !== null && (!/^[0-9]+$/.test(length) || Number(length) > maximum)) {
-    throw new RequestError(413, "body_too_large");
-  }
-  if (!request.body) throw new RequestError(400, "body_required");
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const item = await reader.read();
-      if (item.done) break;
-      size += item.value.length;
-      if (size > maximum) {
-        await reader.cancel();
-        throw new RequestError(413, "body_too_large");
-      }
-      chunks.push(item.value);
-    }
-  } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks, size);
-}
-
 export interface ChoiceGraphAppOptions {
   readonly database: Pool;
   readonly authority: GraphTokenConfig;
+  readonly reader?: HostedReaderOptions;
   readonly log?: (entry: { method: string; status: number; elapsedMs: number }) => void;
 }
 
 export function createChoiceGraphApp(options: ChoiceGraphAppOptions) {
   const store = new PostgresGraphStore(options.database);
   const graphs = new ChoiceGraphService(store);
+  const reader = options.reader && createHostedReader(options.reader, graphs);
   const verify = choiceGraphVerifier(options.authority);
   let publishing = false;
 
@@ -99,7 +75,10 @@ export function createChoiceGraphApp(options: ChoiceGraphAppOptions) {
   return new Elysia({ serve: { maxRequestBodySize: MAX_UPLOAD_BYTES } })
     .get("/health/live", () => json(200, { status: "live" }))
     .get("/health/ready", ({ request }) => respond(request, async () =>
-      await graphDatabaseReady(options.database) ? json(200, { status: "ready" }) : responseError(503, "schema_unavailable")))
+      await graphDatabaseReady(options.database) && (!options.reader || await readerDatabaseReady(options.database))
+        ? json(200, { status: "ready" }) : responseError(503, "schema_unavailable")))
+    .all(HOSTED_READER_PREFIX + "*", { parse: "none" }, ({ request }) => respond(request, async () =>
+      await reader?.(request) ?? responseError(404, "reader_unavailable")))
     .get(CHOICE_GRAPH_PREFIX + "*", ({ request }) => respond(request, async () => {
       const route = parseGraphRead(request);
       if (!route) return responseError(404, "graph_unavailable");
@@ -127,7 +106,7 @@ export function createChoiceGraphApp(options: ChoiceGraphAppOptions) {
       if (publishing) return responseError(429, "publication_in_progress");
       publishing = true;
       try {
-        const bytes = await readBody(request, MAX_UPLOAD_BYTES);
+        const bytes = await readBody(request, MAX_UPLOAD_BYTES, "application/json");
         if (digestBody(bytes) !== identity.bodyDigest) return responseError(401, "invalid_graph_grant");
         const publication = await decodeChoiceGraphUpload(bytes, params.publicationId).catch(() => {
           throw new RequestError(422, "invalid_publication");
@@ -145,7 +124,7 @@ export function createChoiceGraphApp(options: ChoiceGraphAppOptions) {
         || !scopeId(params.sessionId) || !commitId(params.cursor)) {
         return responseError(400, "invalid_reader_scope");
       }
-      const bytes = await readBody(request, MAX_MAP_BYTES);
+      const bytes = await readBody(request, MAX_MAP_BYTES, "application/json");
       if (digestBody(bytes) !== identity.bodyDigest) return responseError(401, "invalid_graph_grant");
       await graphs.recordMapBytes({
         workId: params.workId, publicationId: params.publicationId, sessionId: params.sessionId, cursor: params.cursor,

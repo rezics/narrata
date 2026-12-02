@@ -1,3 +1,4 @@
+import type { ContentRef } from "../generated/book-view.js";
 import { resolveContent, type ContentResolver, type ResolveContext } from "../content/index.js";
 import { decodeIndex, decodeLabels, decodeTile, GraphDecodeError, type DetailLevel, type TileIndex } from "./wire.js";
 
@@ -17,6 +18,7 @@ export interface GraphOptions {
 }
 export interface GraphNode {
   readonly id: string; readonly x: number; readonly y: number; readonly label: string; readonly cluster: number;
+  readonly content?: ContentRef;
   readonly ghost: boolean; readonly enter: { readonly cluster: number; readonly partition?: number } | null;
 }
 export interface GraphEdge { readonly id: string; readonly source: string; readonly target: string; readonly mask: number }
@@ -113,7 +115,7 @@ export function createGraphController(options: GraphOptions) {
       }
       const screen: GraphScreen = Object.freeze({ level, cluster, partition, nodes: Object.freeze([...nodes.values()]), edges: Object.freeze([...edges.values()]) });
       update({ phase: "loading", screen, limited: false, error: null });
-      const references = new Map<string, { provider: string; key: string }>();
+      const references = new Map<string, ContentRef>();
       if (level !== "work" || screen.nodes.length <= (options.overviewTitleLimit ?? 0)) for (const owner of new Set(screen.nodes.map(node => node.cluster))) {
         const clusterId = index.clusters[owner]!.id, object = labelObjects.get(clusterId);
         if (!object) continue;
@@ -126,7 +128,13 @@ export function createGraphController(options: GraphOptions) {
           for (const title of labels.titles) if (nodes.has(title.node)) references.set(title.node, title.content);
         }
       }
-      const items = [...references].map(([, content]) => ({ content }));
+      for (const [id, content] of references) {
+        nodes.set(id, Object.freeze({ ...nodes.get(id)!, content: Object.freeze({ ...content }) }));
+      }
+      if (references.size) {
+        update({ ...snapshot, screen: Object.freeze({ ...screen, nodes: Object.freeze([...nodes.values()]) }) });
+      }
+      const items = [...references.values()].map(content => ({ content }));
       const resolutions = await resolveContent(options.resolver, items, context, batchSize);
       if (!active()) return false;
       let position = 0;

@@ -1,7 +1,8 @@
 import { loadAuthoring, type Publication } from "@rezics/narrata/server";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { isDigest, MAX_DESCRIPTION_BYTES } from "./publication.ts";
+import { isDigest } from "@rezics/narrata/graph/gateway";
+import { MAX_DESCRIPTION_BYTES } from "./publication.ts";
 
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 const MAX_EDITIONS = 16;

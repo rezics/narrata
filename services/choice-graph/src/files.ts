@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { isDigest, MAX_DESCRIPTION_BYTES } from "./publication.ts";
+import { isDigest } from "@rezics/narrata/graph/gateway";
+import { MAX_DESCRIPTION_BYTES } from "./publication.ts";
 import { GraphWriteConflict, type GraphStore, type GraphRegistration, type ReaderMapKey, type ReleaseKey } from "./store.ts";
 
 function fileError(error: unknown, code: string): boolean {

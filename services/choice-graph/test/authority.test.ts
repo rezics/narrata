@@ -56,10 +56,15 @@ test("the same-origin gateway derives a proof from the current host session", as
       assert.equal(request.headers.has("cookie"), false);
       assert.equal(request.headers.has("x-account-id"), false);
       assert.deepEqual(await verify(request, "read-reader"), { subject: "reader-1" });
-      return Response.json({ available: true });
+      return Response.json({ available: true }, { headers: {
+        "set-cookie": "upstream=value", "cache-control": "public, max-age=600",
+      } });
     },
   });
-  assert.equal((await gateway(new Request(viewer, { headers })))?.status, 200);
+  const response = await gateway(new Request(viewer, { headers }));
+  assert.equal(response?.status, 200);
+  assert.equal(response.headers.has("set-cookie"), false);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
   active = false;
   assert.equal((await gateway(new Request(viewer, { headers })))?.status, 401);
 });

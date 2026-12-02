@@ -20,9 +20,17 @@ Run `task choice-graph:migrate` with a migration role, then `task choice-graph:s
 
 ## Host integration
 
-Mount [createChoiceGraphGateway](src/gateway.ts) from `@narrata/choice-graph/gateway` on the book host's origin. Its authorization callback resolves the existing host session and checks the exact requested book, release and reader execution. The gateway sends an ES256 proof to Narrata. The private key stays with the host gateway.
+Mount [createChoiceGraphGateway](src/gateway.ts) from `@rezics/narrata/graph/gateway` on the book host's origin. Its authorization callback resolves the existing host session and checks the exact requested book, release and reader execution. The gateway sends an ES256 proof to Narrata. The private key stays with the host gateway.
 
 Publishers can use [encodeChoiceGraphUpload](src/upload.ts) and [signChoiceGraphRequest](src/authority.ts) through `@narrata/choice-graph/publisher`. Readers use the same graph and map formats as the reference SDK. See the [HTTP contract and sign-in flow](../../docs/choice-graph.md).
+
+## Hosted reader
+
+Set `NARRATA_READER_RELEASES_FILE` to an absolute path to a JSON list of up to sixteen checked editions. Each entry has `workId`, `publicationId` and `upload`. An upload path is relative to the list file and contains the same checked envelope as the graph publication endpoint. Keep retained editions in the list while native releases or saves still reference them.
+
+Set `NARRATA_READER_TOKEN` to a random secret of at least 32 URL-safe characters. Give it only to the REZICS backend that admits requests against its native session and publication. Configure the ingress so only that backend can reach the hosted reader endpoints where possible. Run `task choice-graph:migrate` with the release list setting, then start or restart the service with the same list. Reader readiness requires the `narrata_reader` tables and successful publication registration. The service role needs schema usage and read/write access to all three reader tables. Save storage requires PostgreSQL with synchronous commit and fsync enabled.
+
+For the public pilot data, run `task hosted-book:export`. It writes `.temp/harbor-lights-7/releases.json`, the checked publication envelope and `host.json` for import into the native book host. Pass `1000` after `--` to generate the scale fixture. Both exports include the checked chapter-end choice and its publication ancestor.
 
 ## Check
 

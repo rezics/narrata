@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
-import { SignJWT, jwtVerify } from "jose";
+import { jwtVerify } from "jose";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { CHOICE_GRAPH_PREFIX, scopeId } from "./index.ts";
+import {
+  GRAPH_TOKEN_MAXIMUM_AGE, GRAPH_TOKEN_TYPE, graphMethod, graphTarget, scopeId, type GraphAction, type GraphTokenConfig,
+} from "@rezics/narrata/graph/gateway";
+export { signChoiceGraphRequest, type GraphAction, type GraphTokenConfig } from "@rezics/narrata/graph/gateway";
 
-export type GraphAction = "read-author" | "read-reader" | "publish" | "record-map";
-
-const tokenType = "narrata-choice-graph+jwt";
-const maximumAge = 60;
 const textDigest = "^[0-9a-f]{64}$";
 const claimsSchema = Type.Object({
   sub: Type.String({ minLength: 1, maxLength: 256 }),
@@ -26,42 +25,8 @@ export interface GraphIdentity {
   readonly bodyDigest?: string;
 }
 
-export interface GraphTokenConfig {
-  readonly issuer: string;
-  readonly audience: string;
-  readonly key: CryptoKey;
-}
-
-function target(request: Request): string {
-  const url = new URL(request.url);
-  return url.pathname + url.search;
-}
-function method(action: GraphAction): "GET" | "PUT" {
-  return action === "read-author" || action === "read-reader" ? "GET" : "PUT";
-}
 export function digestBody(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
-}
-
-/** Called by the host backend after it has authorized this viewer and this operation. */
-export async function signChoiceGraphRequest(
-  config: GraphTokenConfig, request: Request, action: GraphAction, subject: string, bytes?: Uint8Array,
-): Promise<string> {
-  const path = target(request);
-  const required = method(action);
-  if (!scopeId(subject) || path.length > 2048 || !path.startsWith(CHOICE_GRAPH_PREFIX)
-    || request.method !== required || (required === "PUT") !== (bytes !== undefined)) {
-    throw new TypeError("Invalid Choice Graph grant");
-  }
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ method: required, target: path, action, ...(bytes ? { body: digestBody(bytes) } : {}) })
-    .setProtectedHeader({ alg: "ES256", typ: tokenType })
-    .setIssuer(config.issuer)
-    .setAudience(config.audience)
-    .setSubject(subject)
-    .setIssuedAt(now)
-    .setExpirationTime(now + maximumAge)
-    .sign(config.key);
 }
 
 export function choiceGraphVerifier(config: GraphTokenConfig) {
@@ -71,12 +36,12 @@ export function choiceGraphVerifier(config: GraphTokenConfig) {
     try {
       const { payload, protectedHeader } = await jwtVerify(authorization.slice(7), config.key, {
         algorithms: ["ES256"], issuer: config.issuer, audience: config.audience,
-        maxTokenAge: maximumAge, clockTolerance: 5, requiredClaims: ["iat", "exp", "sub"],
+        maxTokenAge: GRAPH_TOKEN_MAXIMUM_AGE, clockTolerance: 5, requiredClaims: ["iat", "exp", "sub"],
       });
-      if (protectedHeader.typ !== tokenType || !Value.Check(claimsSchema, payload)
-        || !scopeId(payload.sub) || payload.action !== action || payload.method !== method(action)
-        || payload.method !== request.method || payload.target !== target(request)
-        || payload.exp <= payload.iat || payload.exp - payload.iat > maximumAge
+      if (protectedHeader.typ !== GRAPH_TOKEN_TYPE || !Value.Check(claimsSchema, payload)
+        || !scopeId(payload.sub) || payload.action !== action || payload.method !== graphMethod(action)
+        || payload.method !== request.method || payload.target !== graphTarget(request)
+        || payload.exp <= payload.iat || payload.exp - payload.iat > GRAPH_TOKEN_MAXIMUM_AGE
         || (payload.method === "PUT") !== (payload.body !== undefined)) return;
       return { subject: payload.sub, ...(payload.body === undefined ? {} : { bodyDigest: payload.body }) };
     } catch {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Publication } from "@rezics/narrata/server";
+import { isDigest } from "@rezics/narrata/graph/gateway";
 
 export const MAX_DESCRIPTION_BYTES = 4 * 1024 * 1024;
 export const MAX_GRAPH_BYTES = 512 * 1024 * 1024;
@@ -16,10 +17,6 @@ interface GraphObject {
 export interface StoredPublication {
   readonly graph: GraphFiles;
   readonly objects: ReadonlyMap<string, GraphObject>;
-}
-
-export function isDigest(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 }
 
 function record(value: unknown): value is Record<string, unknown> {

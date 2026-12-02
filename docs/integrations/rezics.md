@@ -29,9 +29,25 @@ The first-party Gamebook and VN SDKs have independent installation and reference
 
 ## Reuse the REZICS session
 
-Mount the [Choice Graph gateway](../../services/choice-graph/src/gateway.ts) on the REZICS web origin. The browser requests the graph through the site's existing session. The host callback checks the authenticated account and its access to the exact work, publication, and reader execution. The gateway sends only a short-lived signed grant to the graph service.
+Mount the [Choice Graph gateway](../../packages/narrata/web/src/graph/gateway.ts) on the REZICS web origin. The browser requests the graph through the site's existing session. The gateway is available at `@rezics/narrata/graph/gateway` and uses Web Crypto. The host callback checks the authenticated account and its access to the exact work, publication, and reader execution. The gateway sends only a short-lived signed grant to the graph service.
 
 Configure a dedicated signing key for the host and provide the matching public key, issuer and audience to Narrata. Use separately scoped publisher grants for graph registration and map confirmation. The integrated reader can open the graph as soon as the reader's REZICS session is valid. See [account flow](../choice-graph.md#account-flow) for the standalone OIDC option.
+
+## Hosted execution
+
+The standalone service can serve authorized program bytes and the online save protocol. Configure its [hosted reader](../../services/choice-graph/README.md#hosted-reader), then proxy through the native REZICS backend after checking the user, work and exact published edition. Include the server-issued bearer token and `X-Narrata-Account` carrying the current native account ID. Strip any account header supplied by the browser. Every path is relative to `/narrata-reader/v1/:workId/:publicationId`.
+
+| Request | Body | Result |
+| --- | --- | --- |
+| `POST /open` | Empty | The work, publication, artifact, execution, 16-byte save library ID and optional names object ID |
+| `GET /program/:objectId` | Empty | An immutable manifest, chunk or names object belonging to the requested edition |
+| `POST /load` | Save protocol CBOR | Save protocol CBOR |
+| `POST /persist` | Save protocol CBOR | Save protocol CBOR and a durable acknowledgement or conflict |
+| `POST /map` | JSON containing `artifactId` and `cursor` | The same identity as `/open` after the service records the confirmed reader map |
+
+Identity fields are `workId`, `publicationId`, `artifactId`, `execution`, `library` and `namesId`. Library IDs are arrays of sixteen unsigned bytes. `namesId` is either a bare object digest or null. A native account and work share one execution across editions. The online session consults its saved artifact first and falls back to the selected current release for a fresh execution. Resolve any saved artifact to its own native edition and check current access before loading program bytes or chapter snapshots.
+
+A successful map capture makes the snapshot available at the [reader map graph endpoint](../choice-graph.md#http-contract), keyed to the same account, work, edition, execution and confirmed cursor. A stale cursor returns conflict. Map capture derives the map from the server-owned save and never accepts a map submitted by a reader.
 
 ## Integration acceptance
 

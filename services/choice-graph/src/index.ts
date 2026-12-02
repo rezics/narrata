@@ -1,65 +1,19 @@
 import type { Publication } from "@rezics/narrata/server";
 import { decodeReaderMap, type ReaderMapV1 } from "@rezics/narrata/reader-map";
-import { checkGraphObject, isDigest, readPublication } from "./publication.ts";
+import { CHOICE_GRAPH_PREFIX, commitId, isDigest, parseGraphRead, scopeId, type GraphAccess } from "@rezics/narrata/graph/gateway";
+import { checkGraphObject, readPublication } from "./publication.ts";
 import type { GraphStore, ReleaseKey, ReaderMapKey } from "./store.ts";
+export { CHOICE_GRAPH_PREFIX, commitId, parseGraphRead, scopeId, type GraphAccess, type GraphRead } from "@rezics/narrata/graph/gateway";
 export { GraphWriteConflict } from "./store.ts";
 
-export const CHOICE_GRAPH_PREFIX = "/choice-graph/v1/";
 export const MAX_MAP_BYTES = 8 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-interface ReaderAccess extends ReleaseKey {
-  readonly kind: "reader";
-  readonly sessionId: string;
-  readonly cursor: string;
-}
-interface AuthorAccess extends ReleaseKey {
-  readonly kind: "author";
-}
-export type GraphAccess = AuthorAccess | ReaderAccess;
 export type GraphGrant = { readonly kind: "author" } | { readonly kind: "reader"; readonly accountId: string };
 export type AuthorizeGraph = (request: Request, access: GraphAccess) => GraphGrant | null | Promise<GraphGrant | null>;
 export type ReaderMapScope = ReaderMapKey;
 export class InvalidReaderMap extends Error {}
 export class GraphPublicationMissing extends Error {}
-
-export type GraphRead =
-  | { readonly access: AuthorAccess; readonly objectId?: string; readonly relationNode?: string }
-  | { readonly access: ReaderAccess };
-
-export function scopeId(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= 256
-    && value !== "." && value !== ".." && !/[\u0000-\u001f\u007f]/u.test(value);
-}
-
-export function commitId(value: unknown): value is string {
-  return typeof value === "string" && /^commit:[0-9a-f]{64}$/.test(value);
-}
-
-export function parseGraphRead(request: Request): GraphRead | undefined {
-  const pathname = new URL(request.url).pathname;
-  if (request.method !== "GET" || !pathname.startsWith(CHOICE_GRAPH_PREFIX)) return;
-  let parts: string[];
-  try {
-    parts = pathname.slice(CHOICE_GRAPH_PREFIX.length).split("/").map(decodeURIComponent);
-  } catch (error) {
-    if (error instanceof URIError) return;
-    throw error;
-  }
-  const [workId, publicationId, kind, objectOrSession, cursor] = parts;
-  if (!scopeId(workId) || !isDigest(publicationId)) return;
-  if (kind === "author") {
-    const access: AuthorAccess = { kind, workId, publicationId };
-    if (parts.length === 3) return { access };
-    if (parts.length === 4 && isDigest(objectOrSession)) return { access, objectId: objectOrSession };
-    if (parts.length === 5 && objectOrSession === "relations" && cursor && /^node:[0-9a-f]{32}$/.test(cursor)) {
-      return { access, relationNode: cursor };
-    }
-  }
-  if (kind === "reader" && parts.length === 5 && scopeId(objectOrSession) && commitId(cursor)) {
-    return { access: { kind, workId, publicationId, sessionId: objectOrSession, cursor } };
-  }
-}
 
 export function checkMap(bytes: Uint8Array, artifactId: string, cursor: string): void {
   if (bytes.length > MAX_MAP_BYTES) throw new Error("Reader map exceeds the graph service byte limit");
